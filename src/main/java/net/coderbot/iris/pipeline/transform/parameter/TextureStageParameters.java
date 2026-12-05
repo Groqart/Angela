@@ -10,11 +10,21 @@ import net.coderbot.iris.shaderpack.texture.TextureStage;
 
 public class TextureStageParameters extends Parameters {
 	private final TextureStage stage;
+	private final int dynamicLightBufferBinding;
 	// WARNING: adding new fields requires updating hashCode and equals methods!
 
 	public TextureStageParameters(Patch patch, TextureStage stage, Object2ObjectMap<Tri<String, TextureType, TextureStage>, String> textureMap) {
+		this(patch, stage, textureMap, -1);
+	}
+
+	public TextureStageParameters(Patch patch, TextureStage stage, Object2ObjectMap<Tri<String, TextureType, TextureStage>, String> textureMap, int dynamicLightBufferBinding) {
 		super(patch, textureMap);
 		this.stage = stage;
+		this.dynamicLightBufferBinding = dynamicLightBufferBinding;
+	}
+
+	public int getDynamicLightBufferBinding() {
+		return dynamicLightBufferBinding;
 	}
 
 	@Override
@@ -25,7 +35,7 @@ public class TextureStageParameters extends Parameters {
 	@Override
 	public void appendDiskKey(ShaderDiskCache.Key k) {
 		super.appendDiskKey(k);
-		k.str(stage == null ? null : stage.name());
+		k.str(stage == null ? null : stage.name()).i(dynamicLightBufferBinding);
 	}
 
 	@Override
@@ -33,6 +43,7 @@ public class TextureStageParameters extends Parameters {
 		final int prime = 31;
 		int result = super.hashCode();
 		result = prime * result + ((stage == null) ? 0 : stage.hashCode());
+		result = prime * result + dynamicLightBufferBinding;
 		return result;
 	}
 
@@ -45,7 +56,7 @@ public class TextureStageParameters extends Parameters {
 		if (getClass() != obj.getClass())
 			return false;
 		TextureStageParameters other = (TextureStageParameters) obj;
-		return stage == other.stage;
+		return stage == other.stage && dynamicLightBufferBinding == other.dynamicLightBufferBinding;
 	}
 
 	@Override

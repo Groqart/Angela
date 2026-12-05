@@ -112,6 +112,24 @@ class ShaderTransformerTest {
     }
 
     @Test
+    void dynamicLightFinalPassInjectsSsboAndHoistsGlslVersion() {
+        final String fragment = "#version 330 core\nvoid main() { gl_FragColor = vec4(0.1); }";
+        final Map<PatchShaderType, String> transformed = TransformPatcher.patchComposite(
+            PASSTHROUGH_VERTEX, null, null, null, fragment, TextureStage.COMPOSITE_AND_FINAL, null, 7);
+        final String fsh = transformed.get(PatchShaderType.FRAGMENT);
+
+        assertEquals(430, versionOf(fsh));
+        assertTrue(fsh.contains("std430") && fsh.contains("binding = 7"), fsh);
+        assertTrue(fsh.contains("angelica_LightData"), fsh);
+        assertTrue(fsh.contains("depthtex0"), fsh);
+        assertTrue(fsh.replaceAll("\\s+", "").contains("iris_FragData0.rgb"), fsh);
+
+        final String ordinaryComposite = composite(fragment).get(PatchShaderType.FRAGMENT);
+        assertEquals(330, versionOf(ordinaryComposite));
+        assertFalse(ordinaryComposite.contains("AngelicaDynamicLightBuffer"), ordinaryComposite);
+    }
+
+    @Test
     void filteredRead_doesNotHoistVersion() {
         SamplerToStorageImageRewriter.setActiveCandidates(Set.of(new SamplerToStorageImageRewriter.Candidate("voxel_sampler", "voxel_img", "r16ui", 3, false)));
         final String fragment = String.join("\n",

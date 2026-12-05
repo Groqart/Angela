@@ -176,6 +176,10 @@ public class TransformPatcher {
         return transform(vertex, geometry, tessControl, tessEval, fragment, new TextureStageParameters(Patch.COMPOSITE, stage, textureMap));
     }
 
+    public static Map<PatchShaderType, String> patchComposite(String vertex, String geometry, String tessControl, String tessEval, String fragment, TextureStage stage, Object2ObjectMap<Tri<String, TextureType, TextureStage>, String> textureMap, int dynamicLightBufferBinding) {
+        return transform(vertex, geometry, tessControl, tessEval, fragment, new TextureStageParameters(Patch.COMPOSITE, stage, textureMap, dynamicLightBufferBinding));
+    }
+
 
     public static Map<PatchShaderType, String> patchDHTerrain(
         String name, String vertex, String tessControl, String tessEval, String geometry, String fragment,

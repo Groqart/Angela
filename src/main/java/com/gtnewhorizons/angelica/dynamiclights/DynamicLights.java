@@ -21,8 +21,11 @@ import net.irisshaders.iris.api.v0.IrisApi;
 import net.minecraft.block.material.Material;
 import net.minecraft.entity.Entity;
 import net.minecraft.entity.EntityLivingBase;
+import net.minecraft.entity.effect.EntityLightningBolt;
 import net.minecraft.entity.item.EntityItem;
+import net.minecraft.entity.item.EntityXPOrb;
 import net.minecraft.entity.player.EntityPlayer;
+import net.minecraft.entity.projectile.EntityFireball;
 import net.minecraft.init.Blocks;
 import net.minecraft.init.Items;
 import net.minecraft.item.Item;
@@ -44,6 +47,7 @@ import java.util.function.Predicate;
 
 public class DynamicLights {
     public static final int SHADER_LIGHT_LIMIT = 16;
+    public static final int SHADER_STORAGE_LIGHT_LIMIT = 64;
     private static DynamicLights instance;
     private static IDynamicLightWorldRenderer activeRenderer;
     public static DynamicLightsMode Mode = DynamicLightsMode.OFF;
@@ -284,6 +288,10 @@ public class DynamicLights {
     }
 
     public int writeShaderLights(double cameraX, double cameraY, double cameraZ, float[] positions, float[] colors) {
+        return writeShaderLights(cameraX, cameraY, cameraZ, SHADER_LIGHT_LIMIT, positions, colors);
+    }
+
+    public int writeShaderLights(double cameraX, double cameraY, double cameraZ, int maxLights, float[] positions, float[] colors) {
         if (!isTrackingEnabled()) {
             java.util.Arrays.fill(positions, 0.0F);
             java.util.Arrays.fill(colors, 0.0F);
@@ -292,7 +300,7 @@ public class DynamicLights {
 
         this.lightSourcesLock.readLock().lock();
         try {
-            return ShaderLightCollector.collect(this.lightSourceArray, cameraX, cameraY, cameraZ, positions, colors);
+            return ShaderLightCollector.collect(this.lightSourceArray, cameraX, cameraY, cameraZ, maxLights, positions, colors);
         } finally {
             this.lightSourcesLock.readLock().unlock();
         }
@@ -630,6 +638,10 @@ public class DynamicLights {
 
         if (entity.isInsideOfMaterial(Material.water)) return 0;
 
+        if (entity instanceof EntityLightningBolt) return 15;
+        if (entity instanceof EntityFireball) return 15;
+        if (entity instanceof EntityXPOrb) return 5;
+
         int luminance = 0;
         if (entity instanceof EntityLivingBase living) {
 
@@ -642,6 +654,14 @@ public class DynamicLights {
             }
 
             if (living instanceof EntityPlayer player) {
+                if (IrisApi.getInstance().isShaderPackInUse()) {
+                    for (ItemStack stack : player.inventory.mainInventory) {
+                        if (stack != null) {
+                            luminance = Math.max(luminance, getLuminanceFromItemStack(stack));
+                        }
+                    }
+                }
+
                 if (ModStatus.isBattlegearLoaded &&
                     player instanceof IBattlePlayer battlePlayer &&
                     battlePlayer.battlegear2$isBattlemode()

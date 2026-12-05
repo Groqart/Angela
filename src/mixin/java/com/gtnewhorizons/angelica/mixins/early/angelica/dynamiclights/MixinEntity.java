@@ -5,15 +5,21 @@ import com.gtnewhorizon.gtnhlib.blockpos.IBlockPos;
 import com.gtnewhorizons.angelica.dynamiclights.DynamicLights;
 import com.gtnewhorizons.angelica.dynamiclights.IDynamicLightSource;
 import com.gtnewhorizons.angelica.dynamiclights.IDynamicLightWorldRenderer;
+import com.gtnewhorizons.angelica.compat.ModStatus;
 import com.gtnewhorizons.angelica.dynamiclights.config.EntityLightConfig;
 import com.gtnewhorizons.angelica.api.BlockLightProvider;
+import baubles.common.lib.PlayerHandler;
 import it.unimi.dsi.fastutil.longs.LongOpenHashSet;
 import net.irisshaders.iris.api.v0.IrisApi;
 import net.irisshaders.iris.api.v0.item.IrisItemLightProvider;
 import net.minecraft.client.Minecraft;
 import net.minecraft.entity.Entity;
+import net.minecraft.entity.EntityLivingBase;
+import net.minecraft.entity.effect.EntityLightningBolt;
 import net.minecraft.entity.item.EntityItem;
+import net.minecraft.entity.item.EntityXPOrb;
 import net.minecraft.entity.player.EntityPlayer;
+import net.minecraft.entity.projectile.EntityFireball;
 import net.minecraft.item.ItemStack;
 import net.minecraft.util.MathHelper;
 import net.minecraft.world.World;
@@ -130,7 +136,16 @@ public abstract class MixinEntity implements IDynamicLightSource {
 
     @Override
     public int angelica$getShaderLuminance() {
-        return this.angelica$luminance;
+        int luminance = this.angelica$luminance;
+        final Entity self = (Entity) (Object) this;
+        if (IrisApi.getInstance().isShaderPackInUse() && self instanceof EntityPlayer player) {
+            for (ItemStack stack : player.inventory.mainInventory) {
+                if (stack != null) {
+                    luminance = Math.max(luminance, DynamicLights.getLuminanceFromItemStack(stack));
+                }
+            }
+        }
+        return luminance;
     }
 
     @Override
@@ -147,8 +162,86 @@ public abstract class MixinEntity implements IDynamicLightSource {
             }
         }
 
+        if (self instanceof EntityXPOrb) {
+            return BlockLightProvider.packRGB(2, 12, 5);
+        }
+        if (self instanceof EntityFireball) {
+            return BlockLightProvider.packRGB(15, 8, 2);
+        }
+        if (self instanceof EntityLightningBolt) {
+            return BlockLightProvider.packRGB(15, 15, 15);
+        }
+
+        final EntityPlayer player = self instanceof EntityPlayer entityPlayer ? entityPlayer : Minecraft.getMinecraft().thePlayer;
+        if (player != null && self instanceof EntityLivingBase living) {
+            final ItemStack stack = self instanceof EntityPlayer ? angelica$getBrightestPlayerLightStack(player) : angelica$getBrightestEquipmentLightStack(living);
+            if (stack != null && stack.getItem() instanceof IrisItemLightProvider lightProvider) {
+                final Vector3f color = lightProvider.getLightColor(player, stack);
+                if (color != null) {
+                    return BlockLightProvider.packRGB(toLightChannel(color.x), toLightChannel(color.y), toLightChannel(color.z));
+                }
+            }
+        }
+
         final int luminance = this.angelica$getShaderLuminance();
         return BlockLightProvider.packRGB(luminance, luminance, luminance);
+    }
+
+    @Unique
+    private static ItemStack angelica$getBrightestPlayerLightStack(EntityPlayer player) {
+        ItemStack brightestStack = null;
+        int brightestLuminance = 0;
+        for (ItemStack stack : player.inventory.mainInventory) {
+            if (stack != null) {
+                final int luminance = DynamicLights.getLuminanceFromItemStack(stack);
+                if (luminance > brightestLuminance) {
+                    brightestLuminance = luminance;
+                    brightestStack = stack;
+                }
+            }
+        }
+        for (ItemStack stack : player.inventory.armorInventory) {
+            if (stack != null) {
+                final int luminance = DynamicLights.getLuminanceFromItemStack(stack);
+                if (luminance > brightestLuminance) {
+                    brightestLuminance = luminance;
+                    brightestStack = stack;
+                }
+            }
+        }
+        if (ModStatus.isBaublesLoaded) {
+            final var baubles = PlayerHandler.getPlayerBaubles(player);
+            if (baubles != null) {
+                for (int slot = 0; slot < baubles.getSizeInventory(); slot++) {
+                    final ItemStack stack = baubles.getStackInSlot(slot);
+                    if (stack != null) {
+                        final int luminance = DynamicLights.getLuminanceFromItemStack(stack);
+                        if (luminance > brightestLuminance) {
+                            brightestLuminance = luminance;
+                            brightestStack = stack;
+                        }
+                    }
+                }
+            }
+        }
+        return brightestStack;
+    }
+
+    @Unique
+    private static ItemStack angelica$getBrightestEquipmentLightStack(EntityLivingBase living) {
+        ItemStack brightestStack = null;
+        int brightestLuminance = 0;
+        for (int slot = 0; slot < 5; slot++) {
+            final ItemStack stack = living.getEquipmentInSlot(slot);
+            if (stack != null) {
+                final int luminance = DynamicLights.getLuminanceFromItemStack(stack);
+                if (luminance > brightestLuminance) {
+                    brightestLuminance = luminance;
+                    brightestStack = stack;
+                }
+            }
+        }
+        return brightestStack;
     }
 
     @Unique

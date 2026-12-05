@@ -14,6 +14,7 @@ import com.gtnewhorizons.angelica.glsm.shader.ShaderType;
 import net.coderbot.iris.pipeline.transform.parameter.AttributeParameters;
 import net.coderbot.iris.pipeline.transform.parameter.CeleritasTerrainParameters;
 import net.coderbot.iris.pipeline.transform.parameter.Parameters;
+import net.coderbot.iris.pipeline.transform.parameter.TextureStageParameters;
 import org.embeddedt.embeddium.impl.gl.shader.ShaderConstants;
 import org.embeddedt.embeddium.impl.render.chunk.compile.sorting.QuadPrimitiveType;
 import org.embeddedt.embeddium.impl.render.chunk.vertex.format.ChunkVertexLayout;
@@ -496,7 +497,12 @@ public class ShaderTransformer {
 
             int versionInt = Integer.parseInt(versionString);
 
-            final int requiredVersion = getRequiredVersion(input, versionInt);
+            int requiredVersion = getRequiredVersion(input, versionInt);
+            if (patchType == Patch.COMPOSITE && type == PatchShaderType.FRAGMENT
+                && parameters instanceof TextureStageParameters stageParameters
+                && stageParameters.getDynamicLightBufferBinding() >= 0) {
+                requiredVersion = Math.max(requiredVersion, 430);
+            }
             if (requiredVersion > versionInt) {
                 Iris.logger.debug("Shader requires GLSL {} for detected features, hoisting from {}", requiredVersion, versionInt);
                 versionInt = requiredVersion;

@@ -56,6 +56,7 @@ import net.coderbot.iris.gl.blending.AlphaTestOverride;
 import net.coderbot.iris.gl.blending.BlendModeOverride;
 import net.coderbot.iris.gl.blending.DepthColorStorage;
 import net.coderbot.iris.gl.blending.BufferBlendOverride;
+import net.coderbot.iris.gl.buffer.AngelicaDynamicLightBuffer;
 import net.coderbot.iris.gl.buffer.ShaderStorageBufferHolder;
 import net.coderbot.iris.gl.buffer.ShaderStorageInfo;
 import net.coderbot.iris.gl.framebuffer.GlFramebuffer;
@@ -110,6 +111,7 @@ import net.coderbot.iris.texture.pbr.PBRTextureHolder;
 import net.coderbot.iris.texture.pbr.PBRTextureManager;
 import net.coderbot.iris.texture.pbr.PBRType;
 import net.coderbot.iris.uniforms.CommonUniforms;
+import net.coderbot.iris.uniforms.CameraUniforms;
 import net.coderbot.iris.uniforms.FrameUpdateNotifier;
 import net.coderbot.iris.uniforms.ItemMaterialHelper;
 import net.coderbot.iris.uniforms.custom.CustomUniforms;
@@ -205,6 +207,8 @@ public class DeferredWorldRenderingPipeline implements WorldRenderingPipeline, R
 	private final GlImage[] imagesToClear;
 	@Nullable
 	private final ShaderStorageBufferHolder ssboHolder;
+	@Nullable
+	private AngelicaDynamicLightBuffer dynamicLightBuffer;
 
 	private final Map<Pair<String, InputAvailability>, Map<PatchShaderType, String>> attributeTransforms;
 	private final EnumMap<Instancing, Map<Pair<String, InputAvailability>, Map<PatchShaderType, String>>> instancedAttributeTransforms = new EnumMap<>(Instancing.class);
@@ -271,6 +275,8 @@ public class DeferredWorldRenderingPipeline implements WorldRenderingPipeline, R
 	public DeferredWorldRenderingPipeline(ProgramSet programs) {
 		try {
 			Objects.requireNonNull(programs);
+			final int dynamicLightBufferBinding = AngelicaDynamicLightBuffer.findFreeBinding(programs.getPack().getBufferObjects());
+			final boolean hasCompositeFinal = programs.getCompositeFinal().filter(ProgramSource::isValid).isPresent();
 
 			final long _t0 = System.nanoTime();
 			long _tLast = _t0;
@@ -285,12 +291,13 @@ public class DeferredWorldRenderingPipeline implements WorldRenderingPipeline, R
 			final Map<Integer, CompletableFuture<Map<PatchShaderType, String>>> deferredTransformFutures =
 				submitCompositeTransforms(programs.getDeferred(), TextureStage.DEFERRED, programs.getPackDirectives().getTextureMap());
 			final Map<Integer, CompletableFuture<Map<PatchShaderType, String>>> compositeTransformFutures =
-				submitCompositeTransforms(programs.getComposite(), TextureStage.COMPOSITE_AND_FINAL, programs.getPackDirectives().getTextureMap());
+				submitCompositeTransforms(programs.getComposite(), TextureStage.COMPOSITE_AND_FINAL, programs.getPackDirectives().getTextureMap(),
+					dynamicLightBufferBinding, hasCompositeFinal);
 
 			final CompletableFuture<Map<PatchShaderType, String>> finalTransformFuture =
 				programs.getCompositeFinal()
 					.filter(ProgramSource::isValid)
-					.map(source -> submitCompositeTransform(source, TextureStage.COMPOSITE_AND_FINAL, programs.getPackDirectives().getTextureMap()))
+					.map(source -> submitCompositeTransform(source, TextureStage.COMPOSITE_AND_FINAL, programs.getPackDirectives().getTextureMap(), dynamicLightBufferBinding))
 					.orElse(null);
 
 			resolver = new ProgramFallbackResolver(programs);
@@ -445,6 +452,13 @@ public class DeferredWorldRenderingPipeline implements WorldRenderingPipeline, R
 				this.ssboHolder = new ShaderStorageBufferHolder(ssboOverrides, main.framebufferWidth, main.framebufferHeight);
 			} else {
 				this.ssboHolder = null;
+			}
+			if (dynamicLightBufferBinding >= 0) {
+				this.dynamicLightBuffer = new AngelicaDynamicLightBuffer(dynamicLightBufferBinding);
+				Iris.logger.info("Dynamic shader lighting enabled with SSBO binding {} and {} source slots",
+					dynamicLightBufferBinding, com.gtnewhorizons.angelica.dynamiclights.DynamicLights.SHADER_STORAGE_LIGHT_LIMIT);
+			} else {
+				this.dynamicLightBuffer = null;
 			}
 
 			GLSMTextures.glActiveTexture(GL13.GL_TEXTURE0);
@@ -1933,6 +1947,10 @@ public class DeferredWorldRenderingPipeline implements WorldRenderingPipeline, R
 		if (ssboHolder != null) {
 			ssboHolder.destroyBuffers();
 		}
+		if (dynamicLightBuffer != null) {
+			dynamicLightBuffer.destroyBuffer();
+			dynamicLightBuffer = null;
+		}
 	}
 
 	public void compileInstancedVariants() {
@@ -2429,6 +2447,10 @@ public class DeferredWorldRenderingPipeline implements WorldRenderingPipeline, R
 		updateNotifier.onNewFrame();
 
         this.customUniforms.update();
+		if (dynamicLightBuffer != null) {
+			final Vector3d camera = CameraUniforms.getUnshiftedCameraPosition();
+			dynamicLightBuffer.update(camera.x, camera.y, camera.z);
+		}
 
 		// Make sure SSBO is bound
 		if (ssboHolder != null) {
@@ -2668,6 +2690,11 @@ public class DeferredWorldRenderingPipeline implements WorldRenderingPipeline, R
 
 	private static CompletableFuture<Map<PatchShaderType, String>> submitCompositeTransform(ProgramSource source, TextureStage stage,
 		Object2ObjectMap<Tri<String, TextureType, TextureStage>, String> textureMap) {
+		return submitCompositeTransform(source, stage, textureMap, -1);
+	}
+
+	private static CompletableFuture<Map<PatchShaderType, String>> submitCompositeTransform(ProgramSource source, TextureStage stage,
+		Object2ObjectMap<Tri<String, TextureType, TextureStage>, String> textureMap, int dynamicLightBufferBinding) {
 		return Iris.ShaderTransformExecutor.submitTracked(() -> TransformPatcher.patchComposite(
 			source.getVertexSource().orElse(null),
 			source.getGeometrySource().orElse(null),
@@ -2675,20 +2702,36 @@ public class DeferredWorldRenderingPipeline implements WorldRenderingPipeline, R
 			source.getTessEvalSource().orElse(null),
 			source.getFragmentSource().orElse(null),
 			stage,
-			textureMap));
+			textureMap,
+			dynamicLightBufferBinding));
 	}
 
 	private static Map<Integer, CompletableFuture<Map<PatchShaderType, String>>> submitCompositeTransforms(ProgramSource[] sources,
 		TextureStage stage, Object2ObjectMap<Tri<String, TextureType, TextureStage>, String> textureMap) {
+		return submitCompositeTransforms(sources, stage, textureMap, -1, true);
+	}
+
+	private static Map<Integer, CompletableFuture<Map<PatchShaderType, String>>> submitCompositeTransforms(ProgramSource[] sources,
+		TextureStage stage, Object2ObjectMap<Tri<String, TextureType, TextureStage>, String> textureMap, int dynamicLightBufferBinding,
+		boolean hasCompositeFinal) {
 		// Count valid sources for initial capacity
 		int count = 0;
+		int lastLightPass = -1;
 		for (ProgramSource source : sources) {
 			if (source != null && source.isValid()) count++;
+		}
+		if (dynamicLightBufferBinding >= 0 && !hasCompositeFinal) {
+			for (int i = 0; i < sources.length; i++) {
+				if (sources[i] != null && sources[i].isValid() && sources[i].getFragmentSource().isPresent()) {
+					lastLightPass = i;
+				}
+			}
 		}
 		final Map<Integer, CompletableFuture<Map<PatchShaderType, String>>> futures = new HashMap<>(count);
 		for (int i = 0; i < sources.length; i++) {
 			if (sources[i] != null && sources[i].isValid()) {
-				futures.put(i, submitCompositeTransform(sources[i], stage, textureMap));
+				final int binding = i == lastLightPass ? dynamicLightBufferBinding : -1;
+				futures.put(i, submitCompositeTransform(sources[i], stage, textureMap, binding));
 			}
 		}
 		return futures;
@@ -2853,11 +2896,13 @@ public class DeferredWorldRenderingPipeline implements WorldRenderingPipeline, R
 
 	public static void warmupTransforms(ProgramSet programs, ChunkVertexType terrainVertexType) {
 		final Object2ObjectMap<Tri<String, TextureType, TextureStage>, String> tm = programs.getPackDirectives().getTextureMap();
+		final int dynamicLightBufferBinding = AngelicaDynamicLightBuffer.findFreeBinding(programs.getPack().getBufferObjects());
+		final boolean hasCompositeFinal = programs.getCompositeFinal().filter(ProgramSource::isValid).isPresent();
 		submitCompositeTransforms(programs.getPrepare(), TextureStage.PREPARE, tm);
 		submitCompositeTransforms(programs.getDeferred(), TextureStage.DEFERRED, tm);
-		submitCompositeTransforms(programs.getComposite(), TextureStage.COMPOSITE_AND_FINAL, tm);
+		submitCompositeTransforms(programs.getComposite(), TextureStage.COMPOSITE_AND_FINAL, tm, dynamicLightBufferBinding, hasCompositeFinal);
 		programs.getCompositeFinal().filter(ProgramSource::isValid)
-			.ifPresent(source -> submitCompositeTransform(source, TextureStage.COMPOSITE_AND_FINAL, tm));
+			.ifPresent(source -> submitCompositeTransform(source, TextureStage.COMPOSITE_AND_FINAL, tm, dynamicLightBufferBinding));
 
 		final ProgramFallbackResolver resolver = new ProgramFallbackResolver(programs);
 		final Map<String, Boolean> mvBuiltinsMemo = new ConcurrentHashMap<>();
