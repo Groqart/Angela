@@ -1,7 +1,9 @@
 package net.coderbot.iris.uniforms;
 
 import it.unimi.dsi.fastutil.objects.Object2IntFunction;
+import baubles.common.lib.PlayerHandler;
 import com.gtnewhorizons.angelica.compat.mojang.InteractionHand;
+import com.gtnewhorizons.angelica.compat.ModStatus;
 import net.coderbot.iris.gl.uniform.DynamicUniformHolder;
 import net.coderbot.iris.gl.uniform.UniformHolder;
 import net.coderbot.iris.gl.uniform.UniformUpdateFrequency;
@@ -13,7 +15,6 @@ import net.minecraft.entity.player.EntityPlayer;
 import net.minecraft.item.Item;
 import net.minecraft.item.ItemStack;
 import net.minecraft.util.ResourceLocation;
-import org.jetbrains.annotations.NotNull;
 
 import static net.coderbot.iris.gl.uniform.UniformUpdateFrequency.PER_FRAME;
 import static org.joml.Math.clamp;
@@ -88,53 +89,76 @@ public final class IdMapUniforms {
 				return;
 			}
 
-            ItemStack heldStack = hand.getItemInHand(player);
+			ItemStack heldStack = hand.getItemInHand(player);
+			ItemStack fallbackStack = null;
+			if (hand == InteractionHand.OFF_HAND && getEmission(player, heldStack) == 0
+				&& getEmission(player, InteractionHand.MAIN_HAND.getItemInHand(player)) == 0) {
+				fallbackStack = findInventoryLight(player);
+			}
 
-			if (heldStack == null) {
+			if (fallbackStack != null) {
+				heldStack = fallbackStack;
+			}
+
+			if (heldStack == null || heldStack.getItem() == null) {
 				invalidate();
 				return;
 			}
 
 			Item heldItem = heldStack.getItem();
-
-			if (heldItem == null) {
-				invalidate();
-				return;
-			}
-
 			ResourceLocation heldItemId = new ResourceLocation(Item.itemRegistry.getNameForObject(heldItem));
 			intID = itemIdMap.applyAsInt(new NamespacedId(heldItemId.getResourceDomain(), heldItemId.getResourcePath()));
-
-			IrisItemLightProvider lightProvider = (IrisItemLightProvider) heldItem;
-			lightValue = clampEmission(lightProvider.getLightEmission(Minecraft.getMinecraft().thePlayer, heldStack));
+			lightValue = getEmission(player, heldStack);
 
 			if (applyOldHandLight) {
-				lightProvider = applyOldHandLighting(player, lightProvider);
+				lightValue = Math.max(lightValue, getEmission(player, InteractionHand.OFF_HAND.getItemInHand(player)));
 			}
 		}
 
-		private IrisItemLightProvider applyOldHandLighting(@NotNull EntityPlayer player, IrisItemLightProvider existing) {
-            ItemStack offHandStack = InteractionHand.OFF_HAND.getItemInHand(player);
-
-			if (offHandStack == null) {
-				return existing;
+		private static int getEmission(EntityPlayer player, ItemStack stack) {
+			if (stack == null || stack.getItem() == null) {
+				return 0;
 			}
 
-			Item offHandItem = offHandStack.getItem();
+			return clampEmission(((IrisItemLightProvider) stack.getItem()).getLightEmission(player, stack));
+		}
 
-			if (offHandItem == null) {
-				return existing;
+		private static ItemStack findInventoryLight(EntityPlayer player) {
+			ItemStack brightestStack = null;
+			int brightestEmission = 0;
+
+			for (ItemStack stack : player.inventory.armorInventory) {
+				int emission = getEmission(player, stack);
+				if (emission > brightestEmission) {
+					brightestEmission = emission;
+					brightestStack = stack;
+				}
 			}
 
-			IrisItemLightProvider lightProvider = (IrisItemLightProvider) offHandItem;
-			int newEmission = clampEmission(lightProvider.getLightEmission(Minecraft.getMinecraft().thePlayer,  offHandStack));
-
-			if (lightValue < newEmission) {
-				lightValue = newEmission;
-				return lightProvider;
+			for (int slot = 0; slot < 9; slot++) {
+				ItemStack stack = player.inventory.getStackInSlot(slot);
+				int emission = getEmission(player, stack);
+				if (emission > brightestEmission) {
+					brightestEmission = emission;
+					brightestStack = stack;
+				}
 			}
 
-			return existing;
+			if (ModStatus.isBaublesLoaded) {
+				final var baubles = PlayerHandler.getPlayerBaubles(player);
+				if (baubles != null) {
+					for (int slot = 0; slot < baubles.getSizeInventory(); slot++) {
+						ItemStack stack = baubles.getStackInSlot(slot);
+						int emission = getEmission(player, stack);
+						if (emission > brightestEmission) {
+							brightestEmission = emission;
+							brightestStack = stack;
+						}
+					}
+				}
+			}
+
+			return brightestStack;
 		}
 
 		public int getIntID() {

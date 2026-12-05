@@ -75,6 +75,7 @@ public final class CommonUniforms {
 	public static void addDynamicUniforms(DynamicUniformHolder uniforms, FogMode fogMode) {
 		ExternallyManagedUniforms.addExternallyManagedUniforms116(uniforms);
         IdMapUniforms.addEntityIdMapUniforms(uniforms);
+		DynamicLightUniforms.addUniforms(uniforms);
 		FogUniforms.addFogUniforms(uniforms, fogMode);
 		IrisInternalUniforms.addFogUniforms(uniforms, fogMode);
 		IrisInternalUniforms.addWeatherUniforms(uniforms);

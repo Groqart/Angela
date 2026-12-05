@@ -41,7 +41,7 @@ public interface IDynamicLightSource {
      * @return {@code true} if the dynamic light is enabled, else {@code false}
      */
     default boolean angelica$isDynamicLightEnabled() {
-        return DynamicLights.isEnabled() && DynamicLights.get().containsLightSource(this);
+        return DynamicLights.isTrackingEnabled() && DynamicLights.get().containsLightSource(this);
     }
 
     /**
@@ -70,6 +70,10 @@ public interface IDynamicLightSource {
      */
     int angelica$getLuminance();
 
+    default int angelica$getShaderLuminance() {
+        return angelica$getLuminance();
+    }
+
     /**
      * Executed at each tick.
      */
@@ -85,7 +89,7 @@ public interface IDynamicLightSource {
      * Default implementation returns white light at the scalar luminance level.
      */
     default int angelica$getLuminanceRGB() {
-        final int l = angelica$getLuminance();
+        final int l = angelica$getShaderLuminance();
         return BlockLightProvider.packRGB(l, l, l);
     }
 }

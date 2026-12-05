@@ -1538,7 +1538,11 @@ public final class Lwjgl2GLRenderBackend extends RenderBackend {
         return caps.OpenGL33 ? GL33.glGetQueryObjectui64(id, pname) : ARBTimerQuery.glGetQueryObjectui64(id, pname);
     }
     @Override public void uniform3fv(int location, float[] values) { GL20.glUniform3f(location, values[0], values[1], values[2]); }
-    @Override public void uniform4fv(int location, float[] values) { GL20.glUniform4f(location, values[0], values[1], values[2], values[3]); }
+    @Override public void uniform4fv(int location, float[] values) {
+        final FloatBuffer buffer = getFloatArrayBuffer(values.length);
+        buffer.put(values).flip();
+        GL20.glUniform4(location, buffer);
+    }
     @Override public void bindFragDataLocation(int program, int colorNumber, CharSequence name) { GL30.glBindFragDataLocation(program, colorNumber, name); }
 
     @Override

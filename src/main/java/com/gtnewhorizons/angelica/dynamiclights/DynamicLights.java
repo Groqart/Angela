@@ -43,6 +43,7 @@ import java.util.concurrent.locks.ReentrantReadWriteLock;
 import java.util.function.Predicate;
 
 public class DynamicLights {
+    public static final int SHADER_LIGHT_LIMIT = 16;
     private static DynamicLights instance;
     private static IDynamicLightWorldRenderer activeRenderer;
     public static DynamicLightsMode Mode = DynamicLightsMode.OFF;
@@ -74,11 +75,14 @@ public class DynamicLights {
     }
 
     public static boolean isEnabled() {
-        return configEnabled &&
-            Mode.isEnabled() &&
+        return isTrackingEnabled() &&
             // if shader force is enabled then true
             // if not, then true when shaders are not in use
             (ShaderForce || !IrisApi.getInstance().isShaderPackInUse());
+    }
+
+    public static boolean isTrackingEnabled() {
+        return configEnabled && Mode.isEnabled();
     }
 
     public boolean hasLightSources() {
@@ -277,6 +281,21 @@ public class DynamicLights {
         this.lightSourcesLock.readLock().unlock();
 
         return result;
+    }
+
+    public int writeShaderLights(double cameraX, double cameraY, double cameraZ, float[] positions, float[] colors) {
+        if (!isTrackingEnabled()) {
+            java.util.Arrays.fill(positions, 0.0F);
+            java.util.Arrays.fill(colors, 0.0F);
+            return 0;
+        }
+
+        this.lightSourcesLock.readLock().lock();
+        try {
+            return ShaderLightCollector.collect(this.lightSourceArray, cameraX, cameraY, cameraZ, positions, colors);
+        } finally {
+            this.lightSourcesLock.readLock().unlock();
+        }
     }
 
     public double getDynamicLightLevel(int x, int y, int z) {
@@ -565,11 +584,11 @@ public class DynamicLights {
      */
     public static void updateTracking(@NotNull IDynamicLightSource lightSource) {
         final boolean enabled = lightSource.angelica$isDynamicLightEnabled();
-        final int luminance = lightSource.angelica$getLuminance();
+        final int luminance = lightSource.angelica$getShaderLuminance();
 
-        if (!enabled && luminance > 0) {
+        if (isTrackingEnabled() && !enabled && luminance > 0) {
             lightSource.angelica$setDynamicLightEnabled(true);
-        } else if (enabled && luminance < 1) {
+        } else if (enabled && (!isTrackingEnabled() || luminance < 1)) {
             lightSource.angelica$setDynamicLightEnabled(false);
         }
     }

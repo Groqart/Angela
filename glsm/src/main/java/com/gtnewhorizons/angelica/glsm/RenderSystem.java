@@ -271,6 +271,11 @@ public class RenderSystem {
         RENDER_BACKEND.uniform4f(location, v0, v1, v2, v3);
     }
 
+    public static void uniform4fv(int location, float[] values) {
+        GLStateManager.rejectExitCapture();
+        RENDER_BACKEND.uniform4fv(location, values);
+    }
+
     public static void uniform4i(int location, int v0, int v1, int v2, int v3) {
         GLStateManager.rejectExitCapture();
         RENDER_BACKEND.uniform4i(location, v0, v1, v2, v3);

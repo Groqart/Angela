@@ -6,13 +6,20 @@ import com.gtnewhorizons.angelica.dynamiclights.DynamicLights;
 import com.gtnewhorizons.angelica.dynamiclights.IDynamicLightSource;
 import com.gtnewhorizons.angelica.dynamiclights.IDynamicLightWorldRenderer;
 import com.gtnewhorizons.angelica.dynamiclights.config.EntityLightConfig;
+import com.gtnewhorizons.angelica.api.BlockLightProvider;
 import it.unimi.dsi.fastutil.longs.LongOpenHashSet;
+import net.irisshaders.iris.api.v0.IrisApi;
+import net.irisshaders.iris.api.v0.item.IrisItemLightProvider;
+import net.minecraft.client.Minecraft;
 import net.minecraft.entity.Entity;
 import net.minecraft.entity.item.EntityItem;
+import net.minecraft.entity.player.EntityPlayer;
+import net.minecraft.item.ItemStack;
 import net.minecraft.util.MathHelper;
 import net.minecraft.world.World;
 import net.minecraftforge.common.util.ForgeDirection;
 import org.jetbrains.annotations.NotNull;
+import org.joml.Vector3f;
 import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.Shadow;
 import org.spongepowered.asm.mixin.Unique;
@@ -118,7 +125,35 @@ public abstract class MixinEntity implements IDynamicLightSource {
 
     @Override
     public int angelica$getLuminance() {
+        return IrisApi.getInstance().isShaderPackInUse() ? 0 : this.angelica$luminance;
+    }
+
+    @Override
+    public int angelica$getShaderLuminance() {
         return this.angelica$luminance;
+    }
+
+    @Override
+    public int angelica$getLuminanceRGB() {
+        final Entity self = (Entity) (Object) this;
+        if (self instanceof EntityItem itemEntity) {
+            final ItemStack stack = itemEntity.getEntityItem();
+            final EntityPlayer player = Minecraft.getMinecraft().thePlayer;
+            if (stack != null && stack.getItem() instanceof IrisItemLightProvider lightProvider && player != null) {
+                final Vector3f color = lightProvider.getLightColor(player, stack);
+                if (color != null) {
+                    return BlockLightProvider.packRGB(toLightChannel(color.x), toLightChannel(color.y), toLightChannel(color.z));
+                }
+            }
+        }
+
+        final int luminance = this.angelica$getShaderLuminance();
+        return BlockLightProvider.packRGB(luminance, luminance, luminance);
+    }
+
+    @Unique
+    private static int toLightChannel(float channel) {
+        return Math.max(0, Math.min(15, Math.round(channel * 15.0F)));
     }
 
     @Override
