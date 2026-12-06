@@ -37,7 +37,7 @@ class CeleritasTransformer {
             "_vert_init(); " +
             "_vert_color = _vert_color * iris_ColorModulator; " +
             "iris_LightTexCoord = vec4(vec2(_vert_tex_light_coord), 0.0, 1.0); " +
-            "angelica_applyDynamicLightmap(iris_LightTexCoord, _celeritas_getVertexPosition().xyz); }");
+            "iris_LightTexCoord = angelica_applyDynamicLightmap(iris_LightTexCoord, _celeritas_getVertexPosition().xyz); }");
         transformer.prependMain("_celeritas_init();");
         transformShared(transformer, parameters);
 

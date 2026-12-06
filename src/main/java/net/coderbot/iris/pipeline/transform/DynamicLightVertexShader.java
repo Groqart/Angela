@@ -12,7 +12,7 @@ final class DynamicLightVertexShader {
         injectUniform(transformer, "angelica_DynLightCount", "uniform int angelica_DynLightCount;");
 
         transformer.injectFunction(
-            "void angelica_applyDynamicLightmap(inout vec4 lightTexCoord, vec3 worldPosition) { " +
+            "vec4 angelica_applyDynamicLightmap(vec4 lightTexCoord, vec3 worldPosition) { " +
                 "float dynamicLight = 0.0; " +
                 "for (int i = 0; i < 16; i++) { " +
                 "if (i >= angelica_DynLightCount) break; " +
@@ -22,6 +22,7 @@ final class DynamicLightVertexShader {
                 "if (distanceToLight < angelica_DynLightPos[i].w) dynamicLight = max(dynamicLight, lightLevel); " +
                 "} " +
                 "lightTexCoord.x = max(lightTexCoord.x, dynamicLight * 16.0); " +
+                "return lightTexCoord; " +
             "}"
         );
     }

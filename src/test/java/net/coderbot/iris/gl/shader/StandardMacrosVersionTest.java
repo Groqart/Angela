@@ -25,4 +25,10 @@ class StandardMacrosVersionTest {
         assertEquals("99999999", StandardMacros.formatAngelicaVersion("moltenvk-v3.4.2-master.1+38af64f10c-dirty"));
         assertEquals("99999999", StandardMacros.formatAngelicaVersion("NO-GIT-TAG-SET"));
     }
+
+    @Test
+    void definesModernCaveBiomesAsNonmatchingIds() {
+        assertEquals("-1007", StandardMacros.getVanillaBiomeDefines().get("BIOME_SULFUR_CAVES"));
+        assertEquals("-1008", StandardMacros.getVanillaBiomeDefines().get("BIOME_ICE_CAVES"));
+    }
 }

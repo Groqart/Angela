@@ -307,7 +307,24 @@ class AttributeTransformerInstancedTest {
         assertHas(v, "uniform vec4 angelica_DynLightColor[16]");
         assertHas(v, "uniform int angelica_DynLightCount");
         assertHas(v, "uniform mat4 gbufferModelViewInverse");
-        assertHas(v, "angelica_applyDynamicLightmap(iris_MultiTexCoord1, (gbufferModelViewInverse * (iris_ModelViewMatrix * iris_Vertex)).xyz)");
+        assertHas(v, "iris_MultiTexCoord1 = angelica_applyDynamicLightmap(iris_MultiTexCoord1, (gbufferModelViewInverse * (iris_ModelViewMatrix * iris_Vertex)).xyz)");
+    }
+
+    @Test
+    void dynamicLightsTransformReadsWithoutWritingToTheLightmapAttribute() {
+        final Map<PatchShaderType, String> result = TransformPatcher.patchAttributes(
+            VERTEX, null, null, null, FRAGMENT, TEX_LM, false);
+        assertNotNull(result);
+        final String v = result.get(PatchShaderType.VERTEX);
+
+        assertHas(v, "layout(location = 3) in vec4 iris_MultiTexCoord1_in;");
+        assertHas(v, "vec4 iris_MultiTexCoord1;");
+        assertHas(v, "iris_MultiTexCoord1 = iris_MultiTexCoord1_in;");
+        assertHas(v, "iris_MultiTexCoord1 = angelica_applyDynamicLightmap(iris_MultiTexCoord1, (gbufferModelViewInverse * (iris_ModelViewMatrix * iris_Vertex)).xyz);");
+        assertHas(v, "iris_LightmapTextureMatrix * iris_MultiTexCoord1");
+        assertLacks(v, "layout(location = 3) in vec4 iris_MultiTexCoord1;");
+        assertLacks(v, "iris_MultiTexCoord1_in =");
+        ShaderParser.parseShader(v);
     }
 
     @Test

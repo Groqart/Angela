@@ -77,7 +77,8 @@ class AttributeTransformer {
 				if (instancedVertex) {
 					transformer.injectVariable("vec4 iris_MultiTexCoord1;");
 				} else {
-					transformer.injectVariable("layout(location = " + SECONDARY_UV + ") in vec4 iris_MultiTexCoord1;");
+					transformer.injectVariable("layout(location = " + SECONDARY_UV + ") in vec4 iris_MultiTexCoord1_in;");
+					transformer.injectVariable("vec4 iris_MultiTexCoord1;");
 				}
 			}
 			if (lineVertex) {
@@ -119,9 +120,6 @@ class AttributeTransformer {
 				if (!transformer.hasVariable("gbufferModelViewInverse")) {
 					transformer.injectVariable("uniform mat4 gbufferModelViewInverse;");
 				}
-				if (!instancedVertex) {
-					transformer.prependMain("angelica_applyDynamicLightmap(iris_MultiTexCoord1, (gbufferModelViewInverse * (iris_ModelViewMatrix * iris_Vertex)).xyz);");
-				}
 			}
 
 			if (instancedVertex) {
@@ -150,7 +148,14 @@ class AttributeTransformer {
 					}
 				}
 				if (parameters.inputs.lightmap && !lineVertex) {
-					init.append(" angelica_applyDynamicLightmap(iris_MultiTexCoord1, (gbufferModelViewInverse * (iris_ModelViewMatrix * iris_Vertex)).xyz);");
+					init.append(" iris_MultiTexCoord1 = angelica_applyDynamicLightmap(iris_MultiTexCoord1, (gbufferModelViewInverse * (iris_ModelViewMatrix * iris_Vertex)).xyz);");
+				}
+				init.append(" }");
+				transformer.prependMain(init.toString());
+			} else {
+				final StringBuilder init = new StringBuilder(160).append("{ iris_MultiTexCoord1 = iris_MultiTexCoord1_in;");
+				if (parameters.inputs.lightmap && !lineVertex) {
+					init.append(" iris_MultiTexCoord1 = angelica_applyDynamicLightmap(iris_MultiTexCoord1, (gbufferModelViewInverse * (iris_ModelViewMatrix * iris_Vertex)).xyz);");
 				}
 				init.append(" }");
 				transformer.prependMain(init.toString());

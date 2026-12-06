@@ -144,7 +144,7 @@ class ShaderTransformerTest {
         final String compactVsh = TransformTestSupport.squash(vsh);
         assertTrue(compactVsh.contains(TransformTestSupport.squash("uniform vec4 angelica_DynLightPos[16];")), vsh);
         assertTrue(compactVsh.contains(TransformTestSupport.squash(
-            "angelica_applyDynamicLightmap(iris_LightTexCoord, _celeritas_getVertexPosition().xyz)")), vsh);
+            "iris_LightTexCoord = angelica_applyDynamicLightmap(iris_LightTexCoord, _celeritas_getVertexPosition().xyz)")), vsh);
     }
 
     @Test
