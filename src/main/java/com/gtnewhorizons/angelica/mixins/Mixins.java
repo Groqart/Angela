@@ -370,6 +370,7 @@ public enum Mixins implements IMixins {
             , "angelica.dynamiclights.MixinItemRenderer"
             , "angelica.dynamiclights.MixinEntityCreeper"
             , "angelica.dynamiclights.MixinEntityTNTPrimed"
+            , "angelica.dynamiclights.AccessorEffectRendererDynamicLights"
         )
     ),
 

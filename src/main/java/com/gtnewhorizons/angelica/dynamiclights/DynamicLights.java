@@ -6,6 +6,7 @@ import com.gtnewhorizon.gtnhlib.blockpos.BlockPos;
 import com.gtnewhorizon.gtnhlib.blockpos.IBlockPos;
 import com.gtnewhorizon.gtnhlib.util.CoordinatePacker;
 import com.gtnewhorizons.angelica.api.BlockLightProvider;
+import com.gtnewhorizons.angelica.api.IDynamicLightEmitter;
 import com.gtnewhorizons.angelica.api.IDynamicLightProducer;
 import com.gtnewhorizons.angelica.compat.ModStatus;
 import com.gtnewhorizons.angelica.compat.backhand.BackhandReflectionCompat;
@@ -14,10 +15,12 @@ import com.gtnewhorizons.angelica.config.AngelicaConfig;
 import com.gtnewhorizons.angelica.dynamiclights.config.EntityLightConfig;
 import com.gtnewhorizons.angelica.helpers.ItemBlockLight;
 import com.gtnewhorizons.angelica.mixins.interfaces.PrimedEntityAccessor;
+import com.gtnewhorizons.angelica.mixins.interfaces.EffectRendererAccessor;
 import it.unimi.dsi.fastutil.longs.LongOpenHashSet;
 import it.unimi.dsi.fastutil.objects.ObjectOpenHashSet;
 import net.irisshaders.iris.api.v0.IrisApi;
 import net.minecraft.block.material.Material;
+import net.minecraft.block.Block;
 import net.minecraft.entity.Entity;
 import net.minecraft.entity.EntityLivingBase;
 import net.minecraft.entity.effect.EntityLightningBolt;
@@ -25,12 +28,20 @@ import net.minecraft.entity.item.EntityItem;
 import net.minecraft.entity.item.EntityXPOrb;
 import net.minecraft.entity.player.EntityPlayer;
 import net.minecraft.entity.projectile.EntityFireball;
+import net.minecraft.client.particle.EntityFX;
+import net.minecraft.client.particle.EntityFireworkSparkFX;
+import net.minecraft.client.particle.EntityFlameFX;
+import net.minecraft.client.particle.EntityLavaFX;
+import net.minecraft.client.particle.EntityPortalFX;
+import net.minecraft.client.particle.EntitySpellParticleFX;
+import net.minecraft.client.particle.EffectRenderer;
 import net.minecraft.init.Blocks;
 import net.minecraft.init.Items;
 import net.minecraft.item.Item;
 import net.minecraft.client.Minecraft;
 import net.minecraft.item.ItemBlock;
 import net.minecraft.item.ItemStack;
+import net.minecraft.tileentity.TileEntity;
 import net.minecraft.util.MathHelper;
 import net.minecraft.world.IBlockAccess;
 import org.embeddedt.embeddium.impl.render.viewport.Viewport;
@@ -39,6 +50,7 @@ import org.jetbrains.annotations.Nullable;
 
 import java.util.ArrayList;
 import java.util.Collections;
+import java.util.Comparator;
 import java.util.List;
 import java.util.Set;
 import java.util.concurrent.locks.ReentrantReadWriteLock;
@@ -46,7 +58,7 @@ import java.util.function.Predicate;
 
 public class DynamicLights {
     public static final int SHADER_LIGHT_LIMIT = 16;
-    public static final int SHADER_STORAGE_LIGHT_LIMIT = 64;
+    public static final int SHADER_STORAGE_LIGHT_LIMIT = 128;
     private static DynamicLights instance;
     private static IDynamicLightWorldRenderer activeRenderer;
     public static DynamicLightsMode Mode = DynamicLightsMode.OFF;
@@ -78,10 +90,7 @@ public class DynamicLights {
     }
 
     public static boolean isEnabled() {
-        return isTrackingEnabled() &&
-            // if shader force is enabled then true
-            // if not, then true when shaders are not in use
-            (ShaderForce || !IrisApi.getInstance().isShaderPackInUse());
+        return isTrackingEnabled() && !IrisApi.getInstance().isShaderPackInUse();
     }
 
     public static boolean isTrackingEnabled() {
@@ -297,12 +306,112 @@ public class DynamicLights {
             return 0;
         }
 
+        final IDynamicLightSource[] sources;
         this.lightSourcesLock.readLock().lock();
         try {
-            return ShaderLightCollector.collect(this.lightSourceArray, cameraX, cameraY, cameraZ, maxLights, positions, colors);
+            sources = this.lightSourceArray;
         } finally {
             this.lightSourcesLock.readLock().unlock();
         }
+
+        return ShaderLightCollector.collect(sources, collectAdditionalShaderLights(cameraX, cameraY, cameraZ),
+            cameraX, cameraY, cameraZ, maxLights, positions, colors);
+    }
+
+    private static List<ShaderLightCollector.Light> collectAdditionalShaderLights(double cameraX, double cameraY, double cameraZ) {
+        final List<ShaderLightCollector.Light> lights = new ArrayList<>();
+        final Minecraft minecraft = Minecraft.getMinecraft();
+        if (minecraft.theWorld == null) {
+            return lights;
+        }
+
+        for (Object object : minecraft.theWorld.loadedTileEntityList) {
+            if (!(object instanceof TileEntity tile) || tile.isInvalid() || !(tile instanceof IDynamicLightEmitter emitter)) {
+                continue;
+            }
+            final int luminance = clampLuminance(emitter.getDynamicLightLuminance());
+            if (luminance > 0) {
+                final ShaderLightCollector.Light light = new ShaderLightCollector.Light(tile.xCoord + 0.5, tile.yCoord + 0.5,
+                    tile.zCoord + 0.5, luminance, emitter.getDynamicLightRGB());
+                if (distanceSquared(light, cameraX, cameraY, cameraZ) <= 64.0 * 64.0) {
+                    lights.add(light);
+                }
+            }
+        }
+
+        final EffectRenderer effectRenderer = minecraft.effectRenderer;
+        if (effectRenderer instanceof EffectRendererAccessor accessor) {
+            final List<ShaderLightCollector.Light> particleLights = new ArrayList<>();
+            final List<?>[] particleLayers = accessor.angelica$getFxLayers();
+            if (particleLayers != null) {
+                for (List<?> layer : particleLayers) {
+                    if (layer == null) continue;
+                    for (Object object : layer) {
+                        if (object instanceof EntityFX particle && !particle.isDead) {
+                            final ShaderLightCollector.Light light = getParticleLight(particle);
+                            if (light != null && distanceSquared(light, cameraX, cameraY, cameraZ) <= 64.0 * 64.0) {
+                                particleLights.add(light);
+                            }
+                        }
+                    }
+                }
+            }
+
+            particleLights.sort(Comparator.comparingDouble(light -> distanceSquared(light, cameraX, cameraY, cameraZ)));
+            lights.addAll(particleLights.subList(0, Math.min(32, particleLights.size())));
+        }
+
+        return lights;
+    }
+
+    private static ShaderLightCollector.Light getParticleLight(EntityFX particle) {
+        final int luminance;
+        final int rgb;
+        if (particle instanceof IDynamicLightEmitter emitter) {
+            luminance = clampLuminance(emitter.getDynamicLightLuminance());
+            rgb = emitter.getDynamicLightRGB();
+        } else if (particle instanceof EntityFlameFX) {
+            luminance = 12;
+            rgb = packLightColor(luminance, 1.0F, 0.62F, 0.25F);
+        } else if (particle instanceof EntityLavaFX) {
+            luminance = 8;
+            rgb = packLightColor(luminance, 1.0F, 0.45F, 0.12F);
+        } else if (particle instanceof EntityFireworkSparkFX) {
+            luminance = 10;
+            rgb = particleColor(particle, luminance, 1.0F, 0.8F, 0.55F);
+        } else if (particle instanceof EntitySpellParticleFX) {
+            luminance = 6;
+            rgb = particleColor(particle, luminance, 0.65F, 0.35F, 1.0F);
+        } else if (particle instanceof EntityPortalFX) {
+            luminance = 5;
+            rgb = particleColor(particle, luminance, 0.65F, 0.3F, 1.0F);
+        } else {
+            return null;
+        }
+
+        return luminance > 0 ? new ShaderLightCollector.Light(particle.posX, particle.posY, particle.posZ, luminance, rgb) : null;
+    }
+
+    private static int particleColor(EntityFX particle, int luminance, float redFallback, float greenFallback, float blueFallback) {
+        final boolean hasParticleColor = particle.particleRed + particle.particleGreen + particle.particleBlue > 0.01F;
+        final float red = hasParticleColor ? particle.particleRed : redFallback;
+        final float green = hasParticleColor ? particle.particleGreen : greenFallback;
+        final float blue = hasParticleColor ? particle.particleBlue : blueFallback;
+        return packLightColor(luminance,
+            Math.max(0.0F, Math.min(1.0F, red)),
+            Math.max(0.0F, Math.min(1.0F, green)),
+            Math.max(0.0F, Math.min(1.0F, blue)));
+    }
+
+    private static int clampLuminance(int luminance) {
+        return Math.max(0, Math.min(15, luminance));
+    }
+
+    private static double distanceSquared(ShaderLightCollector.Light light, double x, double y, double z) {
+        final double dx = light.x - x;
+        final double dy = light.y - y;
+        final double dz = light.z - z;
+        return dx * dx + dy * dy + dz * dz;
     }
 
     public double getDynamicLightLevel(int x, int y, int z) {
@@ -541,6 +650,9 @@ public class DynamicLights {
     }
 
     public static void scheduleChunkRebuild(@NotNull IDynamicLightWorldRenderer renderer, int x, int y, int z) {
+        if (IrisApi.getInstance().isShaderPackInUse()) {
+            return;
+        }
         if (FrustumCullingEnabled && instance != null) {
             instance.chunkRebuildManager.requestRebuild(x, y, z);
         } else {
@@ -549,6 +661,9 @@ public class DynamicLights {
     }
 
     public static void scheduleChunkRebuildForRemoval(@NotNull IDynamicLightWorldRenderer renderer, int x, int y, int z) {
+        if (IrisApi.getInstance().isShaderPackInUse()) {
+            return;
+        }
         renderer.scheduleRebuildForChunk(x, y, z, false);
     }
 
@@ -557,7 +672,7 @@ public class DynamicLights {
     }
 
     public void processChunkRebuilds(@Nullable Viewport viewport) {
-        if (activeRenderer == null) {
+        if (activeRenderer == null || IrisApi.getInstance().isShaderPackInUse()) {
             return;
         }
         chunkRebuildManager.processVisible(viewport, activeRenderer);
@@ -618,6 +733,46 @@ public class DynamicLights {
         if (item == Items.lava_bucket) return Blocks.lava.getLightValue();
 
         return 0;
+    }
+
+    public static int getLuminanceRGBFromItemStack(@Nullable ItemStack stack) {
+        if (stack == null) return 0;
+
+        final int luminance = clampLuminance(getLuminanceFromItemStack(stack));
+        if (luminance <= 0) return 0;
+
+        final Item item = stack.getItem();
+        if (item instanceof ItemBlock itemBlock) {
+            final Block block = itemBlock.field_150939_a;
+            if (block == Blocks.torch || block == Blocks.fire || block == Blocks.lava) {
+                return packLightColor(luminance, 1.0F, 0.65F, 0.3F);
+            }
+            if (block == Blocks.glowstone || block == Blocks.lit_redstone_ore || block == Blocks.lit_redstone_lamp) {
+                return packLightColor(luminance, 1.0F, 0.88F, 0.55F);
+            }
+        }
+
+        if (item == Items.lava_bucket || item == Items.blaze_rod || item == Items.blaze_powder) {
+            return packLightColor(luminance, 1.0F, 0.58F, 0.25F);
+        }
+        if (item == Items.glowstone_dust) {
+            return packLightColor(luminance, 1.0F, 0.86F, 0.48F);
+        }
+        if (item == Items.diamond || item == Items.emerald) {
+            return packLightColor(luminance, 0.35F, 0.8F, 1.0F);
+        }
+        if (item == Items.ender_pearl || item == Items.ender_eye) {
+            return packLightColor(luminance, 0.72F, 0.35F, 1.0F);
+        }
+
+        return BlockLightProvider.packRGB(luminance, luminance, luminance);
+    }
+
+    private static int packLightColor(int luminance, float red, float green, float blue) {
+        return BlockLightProvider.packRGB(
+            Math.round(luminance * red),
+            Math.round(luminance * green),
+            Math.round(luminance * blue));
     }
 
     public static int getLuminanceFromEntityItem(@NotNull EntityItem item, int stackLuminance) {

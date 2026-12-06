@@ -1,9 +1,10 @@
 package net.coderbot.iris.pipeline.transform;
 
+import com.gtnewhorizons.angelica.dynamiclights.DynamicLights;
 import org.taumc.glsl.Transformer;
 
 final class DynamicLightShaderPatcher {
-    private static final int LIGHT_LIMIT = 64;
+    private static final int LIGHT_LIMIT = DynamicLights.SHADER_STORAGE_LIGHT_LIMIT;
     private static final int OCCLUSION_STEPS = 4;
 
     private DynamicLightShaderPatcher() {}
@@ -38,8 +39,8 @@ final class DynamicLightShaderPatcher {
             + " vec3 angelica_ToLight = angelica_PositionRadius.xyz - angelica_WorldPosition;"
             + " float angelica_Distance = length(angelica_ToLight);"
             + " if (angelica_Distance < angelica_PositionRadius.w && angelica_Distance > 0.0001) {"
-            + " float angelica_Attenuation = pow(clamp(1.0 - angelica_Distance / angelica_PositionRadius.w, 0.0, 1.0), 2.0);"
-            + " float angelica_Diffuse = max(dot(angelica_Normal, normalize(angelica_ToLight)), 0.0);"
+            + " float angelica_Attenuation = pow(clamp(1.0 - angelica_Distance / angelica_PositionRadius.w, 0.0, 1.0), 2.0) / (1.0 + 0.15 * angelica_Distance * angelica_Distance);"
+            + " float angelica_Diffuse = max(dot(angelica_Normal, normalize(angelica_ToLight)), 0.15);"
             + " if (angelica_Diffuse > 0.0) { bool angelica_Occluded = false;"
             + " for (int angelica_LightStep = 1; angelica_LightStep <= " + OCCLUSION_STEPS + " && !angelica_Occluded; angelica_LightStep++) {"
             + " float angelica_RayProgress = float(angelica_LightStep) / float(" + (OCCLUSION_STEPS + 1) + ");"
@@ -56,7 +57,7 @@ final class DynamicLightShaderPatcher {
             + " if (!angelica_Occluded) angelica_LightSum += angelica_ColorIntensity.rgb * angelica_ColorIntensity.a * angelica_Attenuation * angelica_Diffuse;"
             + " }"
             + " } }"
-            + " iris_FragData0.rgb += min(angelica_LightSum * 0.35, vec3(0.35));"
+            + " iris_FragData0.rgb += angelica_LightSum;"
             + " } }");
     }
 }

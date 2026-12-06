@@ -126,6 +126,15 @@ class ShaderTransformerTest {
         final String compact = fsh.replaceAll("\\s+", "");
         assertTrue(compact.contains("angelica_LightStep<=4"), fsh);
         assertTrue(compact.contains("angelica_SceneDepth+0.0015<angelica_RayDepth"), fsh);
+        assertTrue(compact.contains("1.0+0.15*angelica_Distance*angelica_Distance"), fsh);
+        assertTrue(compact.contains("max(dot(angelica_Normal,normalize(angelica_ToLight)),0.15)"), fsh);
+        assertFalse(compact.contains("min(angelica_LightSum*0.35"), fsh);
+
+        final Map<PatchShaderType, String> deferred = TransformPatcher.patchComposite(
+            PASSTHROUGH_VERTEX, null, null, null, fragment, TextureStage.DEFERRED, null, 7);
+        final String deferredFsh = deferred.get(PatchShaderType.FRAGMENT);
+        assertTrue(deferredFsh.contains("AngelicaDynamicLightBuffer"), deferredFsh);
+        assertTrue(deferredFsh.replaceAll("\\s+", "").contains("iris_FragData0.rgb+=angelica_LightSum"), deferredFsh);
 
         final String ordinaryComposite = composite(fragment).get(PatchShaderType.FRAGMENT);
         assertEquals(330, versionOf(ordinaryComposite));

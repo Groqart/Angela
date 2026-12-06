@@ -5,6 +5,7 @@ import com.gtnewhorizon.gtnhlib.blockpos.IBlockPos;
 import com.gtnewhorizons.angelica.dynamiclights.DynamicLights;
 import com.gtnewhorizons.angelica.dynamiclights.IDynamicLightSource;
 import com.gtnewhorizons.angelica.dynamiclights.IDynamicLightWorldRenderer;
+import com.gtnewhorizons.angelica.mixins.interfaces.PrimedEntityAccessor;
 import com.gtnewhorizons.angelica.compat.ModStatus;
 import com.gtnewhorizons.angelica.compat.backhand.BackhandReflectionCompat;
 import com.gtnewhorizons.angelica.compat.battlegear2.Battlegear2Compat;
@@ -153,6 +154,9 @@ public abstract class MixinEntity implements IDynamicLightSource {
     @Override
     public int angelica$getLuminanceRGB() {
         final Entity self = (Entity) (Object) this;
+        if (self.isBurning()) {
+            return BlockLightProvider.packRGB(15, 9, 3);
+        }
         if (self instanceof EntityItem itemEntity) {
             final ItemStack stack = itemEntity.getEntityItem();
             final EntityPlayer player = Minecraft.getMinecraft().thePlayer;
@@ -162,16 +166,20 @@ public abstract class MixinEntity implements IDynamicLightSource {
                     return BlockLightProvider.packRGB(toLightChannel(color.x), toLightChannel(color.y), toLightChannel(color.z));
                 }
             }
+            return DynamicLights.getLuminanceRGBFromItemStack(stack);
         }
 
         if (self instanceof EntityXPOrb) {
-            return BlockLightProvider.packRGB(2, 12, 5);
+            return BlockLightProvider.packRGB(2, 5, 3);
         }
         if (self instanceof EntityFireball) {
             return BlockLightProvider.packRGB(15, 8, 2);
         }
         if (self instanceof EntityLightningBolt) {
             return BlockLightProvider.packRGB(15, 15, 15);
+        }
+        if (self instanceof PrimedEntityAccessor && this.angelica$getShaderLuminance() > 0) {
+            return BlockLightProvider.packRGB(15, 9, 3);
         }
 
         final EntityPlayer player = self instanceof EntityPlayer entityPlayer ? entityPlayer : Minecraft.getMinecraft().thePlayer;
@@ -182,6 +190,9 @@ public abstract class MixinEntity implements IDynamicLightSource {
                 if (color != null) {
                     return BlockLightProvider.packRGB(toLightChannel(color.x), toLightChannel(color.y), toLightChannel(color.z));
                 }
+            }
+            if (stack != null) {
+                return DynamicLights.getLuminanceRGBFromItemStack(stack);
             }
         }
 

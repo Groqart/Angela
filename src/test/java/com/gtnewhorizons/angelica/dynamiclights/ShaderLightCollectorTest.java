@@ -3,6 +3,8 @@ package com.gtnewhorizons.angelica.dynamiclights;
 import com.gtnewhorizons.angelica.api.BlockLightProvider;
 import org.junit.jupiter.api.Test;
 
+import java.util.List;
+
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 
@@ -47,7 +49,8 @@ class ShaderLightCollectorTest {
 
     @Test
     void storageCollectionKeepsTheClosestConfiguredLimit() {
-        final IDynamicLightSource[] sources = new IDynamicLightSource[70];
+        assertEquals(128, DynamicLights.SHADER_STORAGE_LIGHT_LIMIT);
+        final IDynamicLightSource[] sources = new IDynamicLightSource[140];
         for (int i = 0; i < sources.length; i++) {
             sources[i] = new Source(i * 0.5, i + 1);
         }
@@ -58,7 +61,23 @@ class ShaderLightCollectorTest {
         final int count = ShaderLightCollector.collect(sources, 0, 0, 0, limit, positions, colors);
 
         assertEquals(limit, count);
-        assertEquals(31.5F, positions[(limit - 1) * 4]);
+        assertEquals((limit - 1) * 0.5F, positions[(limit - 1) * 4]);
+    }
+
+    @Test
+    void additionalEmittersCompeteByDistanceWithTrackedEntities() {
+        final float[] positions = new float[4];
+        final float[] colors = new float[4];
+        final ShaderLightCollector.Light emitter = new ShaderLightCollector.Light(0.5, 0, 0, 12,
+            BlockLightProvider.packRGB(15, 8, 2));
+
+        final int count = ShaderLightCollector.collect(new IDynamicLightSource[]{new Source(3.0, 8)}, List.of(emitter),
+            0, 0, 0, 1, positions, colors);
+
+        assertEquals(1, count);
+        assertEquals(0.5F, positions[0]);
+        assertEquals(1.0F, colors[0]);
+        assertEquals(8.0F / 15.0F, colors[1]);
     }
 
     private static final class Source implements IDynamicLightSource {

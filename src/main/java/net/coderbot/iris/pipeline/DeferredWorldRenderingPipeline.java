@@ -276,6 +276,7 @@ public class DeferredWorldRenderingPipeline implements WorldRenderingPipeline, R
 		try {
 			Objects.requireNonNull(programs);
 			final int dynamicLightBufferBinding = AngelicaDynamicLightBuffer.findFreeBinding(programs.getPack().getBufferObjects());
+			final boolean hasDeferredLightPass = hasFragmentProgram(programs.getDeferred());
 			final boolean hasCompositeFinal = programs.getCompositeFinal().filter(ProgramSource::isValid).isPresent();
 
 			final long _t0 = System.nanoTime();
@@ -289,15 +290,17 @@ public class DeferredWorldRenderingPipeline implements WorldRenderingPipeline, R
 			final Map<Integer, CompletableFuture<Map<PatchShaderType, String>>> prepareTransformFutures =
 				submitCompositeTransforms(programs.getPrepare(), TextureStage.PREPARE, programs.getPackDirectives().getTextureMap());
 			final Map<Integer, CompletableFuture<Map<PatchShaderType, String>>> deferredTransformFutures =
-				submitCompositeTransforms(programs.getDeferred(), TextureStage.DEFERRED, programs.getPackDirectives().getTextureMap());
+				submitCompositeTransforms(programs.getDeferred(), TextureStage.DEFERRED, programs.getPackDirectives().getTextureMap(),
+					hasDeferredLightPass ? dynamicLightBufferBinding : -1, false);
 			final Map<Integer, CompletableFuture<Map<PatchShaderType, String>>> compositeTransformFutures =
 				submitCompositeTransforms(programs.getComposite(), TextureStage.COMPOSITE_AND_FINAL, programs.getPackDirectives().getTextureMap(),
-					dynamicLightBufferBinding, hasCompositeFinal);
+					hasDeferredLightPass ? -1 : dynamicLightBufferBinding, hasCompositeFinal);
 
 			final CompletableFuture<Map<PatchShaderType, String>> finalTransformFuture =
 				programs.getCompositeFinal()
 					.filter(ProgramSource::isValid)
-					.map(source -> submitCompositeTransform(source, TextureStage.COMPOSITE_AND_FINAL, programs.getPackDirectives().getTextureMap(), dynamicLightBufferBinding))
+					.map(source -> submitCompositeTransform(source, TextureStage.COMPOSITE_AND_FINAL, programs.getPackDirectives().getTextureMap(),
+						hasDeferredLightPass ? -1 : dynamicLightBufferBinding))
 					.orElse(null);
 
 			resolver = new ProgramFallbackResolver(programs);
@@ -2737,6 +2740,15 @@ public class DeferredWorldRenderingPipeline implements WorldRenderingPipeline, R
 		return futures;
 	}
 
+	private static boolean hasFragmentProgram(ProgramSource[] sources) {
+		for (ProgramSource source : sources) {
+			if (source != null && source.isValid() && source.getFragmentSource().isPresent()) {
+				return true;
+			}
+		}
+		return false;
+	}
+
 	private static Map<Pair<String, InputAvailability>, CompletableFuture<Map<PatchShaderType, String>>>
 			submitAttributeTransforms(ProgramFallbackResolver resolver, ProgramId[] ids, Instancing instancing, Map<String, Boolean> mvBuiltinsMemo) {
 		if (instancing == Instancing.CUBE && !AngelicaConfig.cubeInstancingEnabled()) {
@@ -2897,12 +2909,16 @@ public class DeferredWorldRenderingPipeline implements WorldRenderingPipeline, R
 	public static void warmupTransforms(ProgramSet programs, ChunkVertexType terrainVertexType) {
 		final Object2ObjectMap<Tri<String, TextureType, TextureStage>, String> tm = programs.getPackDirectives().getTextureMap();
 		final int dynamicLightBufferBinding = AngelicaDynamicLightBuffer.findFreeBinding(programs.getPack().getBufferObjects());
+		final boolean hasDeferredLightPass = hasFragmentProgram(programs.getDeferred());
 		final boolean hasCompositeFinal = programs.getCompositeFinal().filter(ProgramSource::isValid).isPresent();
 		submitCompositeTransforms(programs.getPrepare(), TextureStage.PREPARE, tm);
-		submitCompositeTransforms(programs.getDeferred(), TextureStage.DEFERRED, tm);
-		submitCompositeTransforms(programs.getComposite(), TextureStage.COMPOSITE_AND_FINAL, tm, dynamicLightBufferBinding, hasCompositeFinal);
+		submitCompositeTransforms(programs.getDeferred(), TextureStage.DEFERRED, tm,
+			hasDeferredLightPass ? dynamicLightBufferBinding : -1, false);
+		submitCompositeTransforms(programs.getComposite(), TextureStage.COMPOSITE_AND_FINAL, tm,
+			hasDeferredLightPass ? -1 : dynamicLightBufferBinding, hasCompositeFinal);
 		programs.getCompositeFinal().filter(ProgramSource::isValid)
-			.ifPresent(source -> submitCompositeTransform(source, TextureStage.COMPOSITE_AND_FINAL, tm, dynamicLightBufferBinding));
+			.ifPresent(source -> submitCompositeTransform(source, TextureStage.COMPOSITE_AND_FINAL, tm,
+				hasDeferredLightPass ? -1 : dynamicLightBufferBinding));
 
 		final ProgramFallbackResolver resolver = new ProgramFallbackResolver(programs);
 		final Map<String, Boolean> mvBuiltinsMemo = new ConcurrentHashMap<>();
