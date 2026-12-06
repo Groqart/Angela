@@ -105,8 +105,10 @@ class IrisChunkVertexEncoderTest {
     @Test
     void quadRelativeHeaderMatchesExtendedQuadFields() {
         final BlockRenderContext ctx = context(2, 4, 1, (short) 42, (short) 0, (byte) 7);
-        final long extended = encode(new IrisExtendedChunkVertexEncoder(), ctx, ByteBuffer.allocateDirect(IrisExtendedChunkVertexType.STRIDE * 4));
-        final long header = encode(new IrisQuadRelativeChunkVertexEncoder(), ctx, ByteBuffer.allocateDirect(IrisQuadRelativeChunkVertexType.LAYOUT.bytesPerPrimitive(QuadPrimitiveType.TRIANGULATED)));
+        final ByteBuffer extendedBuffer = ByteBuffer.allocateDirect(IrisExtendedChunkVertexType.STRIDE * 4);
+        final ByteBuffer headerBuffer = ByteBuffer.allocateDirect(IrisQuadRelativeChunkVertexType.LAYOUT.bytesPerPrimitive(QuadPrimitiveType.TRIANGULATED));
+        final long extended = encode(new IrisExtendedChunkVertexEncoder(), ctx, extendedBuffer);
+        final long header = encode(new IrisQuadRelativeChunkVertexEncoder(), ctx, headerBuffer);
 
         assertArrayEquals(decodeSnorm8(MemoryUtilities.memGetInt(extended + offset("iris_Normal")), 3), decodeHeader(header, "iris_Normal"), "normal");
         assertArrayEquals(decodeSnorm8(MemoryUtilities.memGetInt(extended + offset("at_tangent")), 4), decodeHeader(header, "at_tangent"), "tangent");

@@ -33,7 +33,6 @@ import org.lwjgl.system.Configuration;
 import org.lwjgl.system.MemoryUtil;
 
 import java.nio.ByteBuffer;
-import java.nio.IntBuffer;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
@@ -84,16 +83,20 @@ class GlesSmokeTest {
     @Test
     void samplerLifecycle() {
         final int sampler = RenderSystem.genSampler();
+        assertNoGlError("genSampler");
         assertNotEquals(0, sampler);
         RenderSystem.samplerParameteri(sampler, GL11C.GL_TEXTURE_MIN_FILTER, GL11C.GL_LINEAR);
+        assertNoGlError("samplerParameteri");
         RenderSystem.samplerParameterf(sampler, GL12C.GL_TEXTURE_MAX_LOD, 4.0f);
+        assertNoGlError("samplerParameterf");
         RenderSystem.bindSamplerToUnit(0, sampler);
+        assertNoGlError("bindSamplerToUnit");
         assertEquals(sampler, GL11C.glGetInteger(GL33C.GL_SAMPLER_BINDING));
         assertTrue(BackendManager.RENDER_BACKEND.isSampler(sampler));
 
         RenderSystem.destroySampler(sampler);
+        assertNoGlError("destroySampler");
         assertFalse(BackendManager.RENDER_BACKEND.isSampler(sampler));
-        assertEquals(GL11C.GL_NO_ERROR, GL11C.glGetError());
     }
 
     @Test
@@ -125,13 +128,20 @@ class GlesSmokeTest {
     void ffpTexturedQuadRenders() {
         final int texel = 0xFF2060A0;
         final int texture = GLSMTextures.glGenTextures();
+        assertNoGlError("textured quad gen texture");
         GLSMTextures.glBindTexture(GL11C.GL_TEXTURE_2D, texture);
+        assertNoGlError("textured quad bind texture");
         GLSMTextures.glTexParameteri(GL11C.GL_TEXTURE_2D, GL11C.GL_TEXTURE_MIN_FILTER, GL11C.GL_NEAREST);
         GLSMTextures.glTexParameteri(GL11C.GL_TEXTURE_2D, GL11C.GL_TEXTURE_MAG_FILTER, GL11C.GL_NEAREST);
-        final IntBuffer pixels = MemoryUtil.memAllocInt(16);
+        assertNoGlError("textured quad texture parameters");
+        final ByteBuffer pixels = MemoryUtil.memAlloc(16 * 4);
         try {
-            for (int i = 0; i < 16; i++) pixels.put(i, texel);
-            GLSMTextures.glTexImage2D(GL11C.GL_TEXTURE_2D, 0, GL11C.GL_RGBA, 4, 4, 0, GL12C.GL_BGRA, GL12C.GL_UNSIGNED_INT_8_8_8_8_REV, pixels);
+            for (int i = 0; i < 16; i++) {
+                pixels.put((byte) 0x20).put((byte) 0x60).put((byte) 0xA0).put((byte) 0xFF);
+            }
+            pixels.flip();
+            GLSMTextures.glTexImage2D(GL11C.GL_TEXTURE_2D, 0, GL11C.GL_RGBA8, 4, 4, 0, GL11C.GL_RGBA, GL11C.GL_UNSIGNED_BYTE, pixels);
+            assertNoGlError("textured quad upload");
         } finally {
             MemoryUtil.memFree(pixels);
         }
@@ -139,6 +149,7 @@ class GlesSmokeTest {
         bindClearedTarget();
         GLSMTextures.glBindTexture(GL11C.GL_TEXTURE_2D, texture);
         GLSMEnable.glEnable(GL11C.GL_TEXTURE_2D);
+        assertNoGlError("textured quad enable");
         GLSMDraws.glBegin(GL11C.GL_QUADS);
         GLSMCurrentAttribs.glColor4f(1.0f, 1.0f, 1.0f, 1.0f);
         GLSMCurrentAttribs.glTexCoord2f(0.0f, 0.0f);
@@ -150,6 +161,7 @@ class GlesSmokeTest {
         GLSMCurrentAttribs.glTexCoord2f(0.0f, 1.0f);
         GLSMDraws.glVertex3f(-1.0f, 1.0f, 0.0f);
         GLSMDraws.glEnd();
+        assertNoGlError("textured quad draw");
         GLSMEnable.glDisable(GL11C.GL_TEXTURE_2D);
 
         assertEquals(texel, readCenterPixel());
@@ -203,6 +215,10 @@ class GlesSmokeTest {
 
     private static int readCenterPixel() {
         return readPixel(SIZE / 2, SIZE / 2);
+    }
+
+    private static void assertNoGlError(String operation) {
+        assertEquals(GL11C.GL_NO_ERROR, GL11C.glGetError(), operation);
     }
 
     private static int readPixel(int x, int y) {

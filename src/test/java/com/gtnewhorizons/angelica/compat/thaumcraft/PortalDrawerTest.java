@@ -288,6 +288,7 @@ class PortalDrawerTest {
         final int[] candidate = FfpFixture.readRegion(SIZE);
 
         int covered = 0, exact = 0, withinOne = 0, worst = 0;
+        int samples = 0;
         for (int i = 0; i < reference.length; i++) {
             if (reference[i] == BACKGROUND && candidate[i] == BACKGROUND) continue;
             covered++;
@@ -295,6 +296,9 @@ class PortalDrawerTest {
             if (difference == 0) exact++;
             if (difference <= 1) withinOne++;
             worst = Math.max(worst, difference);
+            if (difference > 1 && samples++ < 12) {
+                System.out.printf("Portal pixel (%d,%d): reference=%08X candidate=%08X diff=%d%n", i % SIZE, i / SIZE, reference[i], candidate[i], difference);
+            }
         }
         final Parity parity = new Parity(covered, exact, withinOne, worst);
         System.out.println("PortalDrawerTest: " + parity);

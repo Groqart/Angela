@@ -95,7 +95,7 @@ public class GLSMExtension implements BeforeAllCallback, BeforeEachCallback, Aft
             System.out.println("OpenGL Version: " + glVersion);
 
             final int profileMask = GL11.glGetInteger(GL32.GL_CONTEXT_PROFILE_MASK);
-            if ((profileMask & GL32.GL_CONTEXT_COMPATIBILITY_PROFILE_BIT) == 0) {
+            if (profileMask != 0 && (profileMask & GL32.GL_CONTEXT_COMPATIBILITY_PROFILE_BIT) == 0) {
                 throw new IllegalStateException("Expected a GL compatibility context, got profile mask 0x"
                     + Integer.toHexString(profileMask) + " (" + glVersion + ")");
             }

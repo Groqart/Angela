@@ -20,7 +20,7 @@ import static org.junit.jupiter.api.Assertions.fail;
 import static org.junit.jupiter.api.extension.ExtensionContext.Namespace.GLOBAL;
 
 /**
- * 3.3 core forward-compatible context. FFP emulation stays enabled, so per-test isolation only deactivates it.
+ * 4.5 core forward-compatible context. FFP emulation stays enabled, so per-test isolation only deactivates it.
  */
 public class GLSMCoreExtension implements BeforeAllCallback, BeforeEachCallback, AfterEachCallback, ExtensionContext.Store.CloseableResource {
 
@@ -40,7 +40,7 @@ public class GLSMCoreExtension implements BeforeAllCallback, BeforeEachCallback,
             Display.setFullscreen(false);
             Display.create(
                 new PixelFormat().withDepthBits(24).withStencilBits(8),
-                new ContextAttribs(3, 3).withProfileCore(true).withForwardCompatible(true));
+                new ContextAttribs(4, 5).withProfileCore(true).withForwardCompatible(true));
 
             GLSMExtension.setMainThread(Thread.currentThread());
             GLStateManager.initialize(GLSMInitConfig.builder()

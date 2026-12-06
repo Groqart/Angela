@@ -4,9 +4,12 @@ import com.gtnewhorizons.angelica.glsm.states.ImageUnitBinding;
 import org.junit.jupiter.api.Test;
 import org.lwjgl.opengl.ContextCapabilities;
 import org.lwjgl.opengl.GL11;
+import org.lwjgl.opengl.GL12;
 import org.lwjgl.opengl.GL15;
 import org.lwjgl.opengl.GL30;
 import org.lwjgl.opengl.GL42;
+
+import java.nio.ByteBuffer;
 
 import static com.gtnewhorizons.angelica.glsm.GlTestSupport.drainErrors;
 import static org.junit.jupiter.api.Assertions.assertEquals;
@@ -22,10 +25,32 @@ public class GLSM_ImageUnitBindingCache_UnitTest {
         GLSMTextures.glBindImageTexture(unit, 0, 0, false, 0, GL15.GL_READ_ONLY, GL30.GL_R8);
     }
 
+    private static void defineImageTexture(int texture, int target, int internalFormat, int levels, int width, int height, int depth) {
+        GLSMTextures.glBindTexture(target, texture);
+        final int format = switch (internalFormat) {
+            case GL30.GL_RGBA32UI -> GL30.GL_RGBA_INTEGER;
+            case GL30.GL_R32UI -> GL30.GL_RED_INTEGER;
+            default -> GL11.GL_RED;
+        };
+        final int type = internalFormat == GL30.GL_R8 ? GL11.GL_UNSIGNED_BYTE : GL11.GL_UNSIGNED_INT;
+        for (int level = 0; level < levels; level++) {
+            final int levelWidth = Math.max(1, width >> level);
+            final int levelHeight = Math.max(1, height >> level);
+            if (target == GL11.GL_TEXTURE_2D) {
+                GLSMTextures.glTexImage2D(target, level, internalFormat, levelWidth, levelHeight, 0, format, type, (ByteBuffer) null);
+            } else {
+                final int levelDepth = target == GL12.GL_TEXTURE_3D ? Math.max(1, depth >> level) : depth;
+                GLSMTextures.glTexImage3D(target, level, internalFormat, levelWidth, levelHeight, levelDepth, 0, format, type, (ByteBuffer) null);
+            }
+        }
+        GLSMTextures.glBindTexture(target, 0);
+    }
+
     @Test
     void bindThenQueryReturnsFullTuple() {
         final int tex = GL11.glGenTextures();
         try {
+            defineImageTexture(tex, GL12.GL_TEXTURE_3D, GL30.GL_RGBA32UI, 2, 8, 8, 8);
             GLSMTextures.glBindImageTexture(2, tex, 1, false, 3, GL15.GL_READ_ONLY, GL30.GL_RGBA32UI);
 
             assertEquals(tex, GLSMQueries.glGetInteger(GL42.GL_IMAGE_BINDING_NAME, 2));
@@ -45,6 +70,8 @@ public class GLSM_ImageUnitBindingCache_UnitTest {
         final int a = GL11.glGenTextures();
         final int b = GL11.glGenTextures();
         try {
+            defineImageTexture(a, GL30.GL_TEXTURE_2D_ARRAY, GL30.GL_R32UI, 3, 8, 8, 4);
+            defineImageTexture(b, GL30.GL_TEXTURE_2D_ARRAY, GL30.GL_R8, 1, 4, 4, 4);
             GLSMTextures.glBindImageTexture(0, a, 2, true, 0, GL15.GL_READ_WRITE, GL30.GL_R32UI);
             final ImageUnitBinding live = GLSMTextures.getImageUnitBinding(0);
             assertNotNull(live);
@@ -70,6 +97,7 @@ public class GLSM_ImageUnitBindingCache_UnitTest {
     void resetToZeroIsNotARestore() {
         final int tex = GL11.glGenTextures();
         try {
+            defineImageTexture(tex, GL30.GL_TEXTURE_2D_ARRAY, GL30.GL_R32UI, 2, 8, 8, 4);
             GLSMTextures.glBindImageTexture(0, tex, 1, true, 0, GL15.GL_READ_WRITE, GL30.GL_R32UI);
             GLSMTextures.glBindImageTexture(0, 0, 0, true, 0, GL15.GL_WRITE_ONLY, GL30.GL_R8);
 
@@ -85,8 +113,7 @@ public class GLSM_ImageUnitBindingCache_UnitTest {
     void deletingTheBoundTextureClearsTheImageUnit() {
         final boolean driverHasImages = GLStateManager.capabilities != null && GLStateManager.capabilities.OpenGL42;
         final int tex = GL11.glGenTextures();
-        GLSMTextures.glBindTexture(GL11.GL_TEXTURE_2D, tex);
-        GLSMTextures.glBindTexture(GL11.GL_TEXTURE_2D, 0);
+        defineImageTexture(tex, GL30.GL_TEXTURE_2D_ARRAY, GL30.GL_R32UI, 1, 4, 4, 1);
         try {
             GLSMTextures.glBindImageTexture(1, tex, 0, true, 0, GL15.GL_READ_WRITE, GL30.GL_R32UI);
             assertEquals(tex, GLSMQueries.glGetInteger(GL42.GL_IMAGE_BINDING_NAME, 1));
@@ -111,6 +138,8 @@ public class GLSM_ImageUnitBindingCache_UnitTest {
         final int a = GL11.glGenTextures();
         final int b = GL11.glGenTextures();
         try {
+            defineImageTexture(a, GL30.GL_TEXTURE_2D_ARRAY, GL30.GL_R32UI, 1, 4, 4, 1);
+            defineImageTexture(b, GL30.GL_TEXTURE_2D_ARRAY, GL30.GL_RGBA32UI, 2, 8, 8, 4);
             GLSMTextures.glBindImageTexture(0, a, 0, true, 0, GL15.GL_READ_ONLY, GL30.GL_R32UI);
             GLSMTextures.glBindImageTexture(3, b, 1, false, 2, GL15.GL_WRITE_ONLY, GL30.GL_RGBA32UI);
 
@@ -130,11 +159,12 @@ public class GLSM_ImageUnitBindingCache_UnitTest {
     void outOfRangeUnitDoesNotCorruptNeighbours() {
         final int tex = GL11.glGenTextures();
         try {
-            GLSMTextures.glBindImageTexture(0, tex, 0, true, 0, GL15.GL_READ_ONLY, GL30.GL_R32UI);
+            defineImageTexture(tex, GL11.GL_TEXTURE_2D, GL30.GL_R32UI, 1, 4, 4, 1);
+            GLSMTextures.glBindImageTexture(0, tex, 0, false, 0, GL15.GL_READ_ONLY, GL30.GL_R32UI);
             final int beyond = GLSMTextures.getImageUnitBinding(0) == null ? 0 : Integer.MAX_VALUE - 1;
             assertFalse(beyond == 0, "unit 0 must resolve for this test to mean anything");
 
-            GLSMTextures.glBindImageTexture(beyond, tex, 0, true, 0, GL15.GL_READ_ONLY, GL30.GL_R32UI);
+            GLSMTextures.glBindImageTexture(beyond, tex, 0, false, 0, GL15.GL_READ_ONLY, GL30.GL_R32UI);
             // Without image load/store the backend drops the call, so the driver never sees the unit.
             final ContextCapabilities caps = GLStateManager.capabilities;
             final boolean reachesDriver = caps.OpenGL42 || caps.GL_ARB_shader_image_load_store || caps.GL_EXT_shader_image_load_store;

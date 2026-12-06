@@ -1298,16 +1298,21 @@ public final class GLSMTextures {
     public static void glBindImageTexture(int unit, int texture, int level, boolean layered, int layer, int access, int format) {
         rejectExitCapture();
         if (GLSMTextureLifetime.isDeferredDelete(texture)) return;
+        final int boundLevel = texture == 0 ? 0 : level;
+        final boolean boundLayered = texture != 0 && layered;
+        final int boundLayer = texture == 0 ? 0 : layer;
+        final int boundAccess = texture == 0 ? GL15.GL_READ_ONLY : access;
+        final int boundFormat = texture == 0 ? GL30.GL_R8 : format;
         final GLContextState glCtx = ctx();
         final ImageUnitBinding binding = glCtx.imageUnits.get(unit);
         if (binding == null) {
             warnOnce("imageUnitRange", "glBindImageTexture unit {} exceeds GL_MAX_IMAGE_UNITS {}", unit, glCtx.imageUnits.size());
         } else {
-            binding.setBinding(texture, level, texture != 0 && layered, texture != 0 ? layer : 0, access, format);
+            binding.setBinding(texture, boundLevel, boundLayered, boundLayer, boundAccess, boundFormat);
             if (texture != 0 && unit > glCtx.maxBoundImageUnit) glCtx.maxBoundImageUnit = unit;
         }
-        if (access != GL15.GL_READ_ONLY) TextureInfoCache.INSTANCE.onWrittenOutsideUploads(texture);
-        RENDER_BACKEND.bindImageTexture(unit, texture, level, layered, layer, access, format);
+        if (boundAccess != GL15.GL_READ_ONLY) TextureInfoCache.INSTANCE.onWrittenOutsideUploads(texture);
+        RENDER_BACKEND.bindImageTexture(unit, texture, boundLevel, boundLayered, boundLayer, boundAccess, boundFormat);
     }
 
     public static void glBindImageTextures(int first, int count, IntBuffer textures) {

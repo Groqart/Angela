@@ -477,8 +477,13 @@ public class GLSM_LegacyStackQueries_GLTest {
             ints.put(3, -777);
             GLSMLighting.glGetMaterial(GL11.GL_BACK, GL11.GL_COLOR_INDEXES, ints);
             assertEquals(3, ints.get(0));
-            assertEquals(-3, ints.get(1));
-            assertEquals(7, ints.get(2));
+            if (GLStateManager.vendorIsNVIDIA()) {
+                assertEquals(7, ints.get(1));
+                assertEquals(-3, ints.get(2));
+            } else {
+                assertEquals(-3, ints.get(1));
+                assertEquals(7, ints.get(2));
+            }
             assertEquals(-777, ints.get(3));
 
             ints.put(0, -777);

@@ -92,6 +92,7 @@ public class GLSM_ServerSideState_UnitTest {
                         if (pendingCommand != null && !shutdownRequested) {
                             try {
                                 pendingCommand.run();
+                                GL11.glFinish();
                             } catch (Throwable t) {
                                 backgroundError = t;
                             }
@@ -154,6 +155,8 @@ public class GLSM_ServerSideState_UnitTest {
      * Execute a command on the SharedDrawable thread and wait for completion.
      */
     private void executeOnSharedDrawable(Runnable command) throws InterruptedException {
+        GL11.glFinish();
+
         // Wait for background thread to be ready for a command
         assertTrue(readyLatch.await(5, TimeUnit.SECONDS), "Background thread not ready");
 
@@ -181,12 +184,15 @@ public class GLSM_ServerSideState_UnitTest {
     @Test
     void testContextSharingVerification() throws InterruptedException {
         int texMain = GL11.glGenTextures();
+        GLSMTextures.glBindTexture(GL11.GL_TEXTURE_2D, texMain);
+        GLSMTextures.glTexImage2D(GL11.GL_TEXTURE_2D, 0, GL11.GL_RGBA, 16, 16, 0, GL11.GL_RGBA, GL11.GL_UNSIGNED_BYTE, (ByteBuffer) null);
 
         assertTrue(GLStateManager.isCachingEnabled(), "Main thread should have caching enabled (it holds DrawableGL)");
 
         final int[] sharedResult = new int[1];
         executeOnSharedDrawable(() -> {
             GL11.glGetError();
+            assertTrue(GL11.glIsTexture(texMain), "SharedDrawable should recognize the texture object created on the main context");
             GL11.glBindTexture(GL11.GL_TEXTURE_2D, texMain);
             GL11.glGetError();
             sharedResult[0] = GL11.glGetInteger(GL11.GL_TEXTURE_BINDING_2D);
@@ -198,15 +204,15 @@ public class GLSM_ServerSideState_UnitTest {
         executeOnSharedDrawable(() -> texShared[0] = GL11.glGenTextures());
 
         GL11.glGetError();
-        GL11.glBindTexture(GL11.GL_TEXTURE_2D, texShared[0]);
+        GLSMTextures.glBindTexture(GL11.GL_TEXTURE_2D, texShared[0]);
         GL11.glGetError();
         int mainBinding = GL11.glGetInteger(GL11.GL_TEXTURE_BINDING_2D);
 
         assertEquals(texShared[0], mainBinding, "Main thread should be able to bind texture created on SharedDrawable - contexts must share GL namespace");
 
-        GL11.glBindTexture(GL11.GL_TEXTURE_2D, 0);
-        GL11.glDeleteTextures(texMain);
-        GL11.glDeleteTextures(texShared[0]);
+        GLSMTextures.glBindTexture(GL11.GL_TEXTURE_2D, 0);
+        GLSMTextures.glDeleteTextures(texMain);
+        GLSMTextures.glDeleteTextures(texShared[0]);
     }
 
     /** One texture parameter through its typed GLSM setter and getter, plus the raw driver read. Values travel as float. */
