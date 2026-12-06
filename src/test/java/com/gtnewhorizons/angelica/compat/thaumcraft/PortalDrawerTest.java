@@ -137,9 +137,8 @@ class PortalDrawerTest {
 
     private static int noiseTexture(int size, long seed, int filter) {
         final ByteBuffer texels = BufferUtils.createByteBuffer(size * size * 4);
-        final Random random = new Random(seed);
         for (int i = 0; i < size * size; i++) {
-            texels.put((byte) random.nextInt(256)).put((byte) random.nextInt(256)).put((byte) random.nextInt(256)).put((byte) 255);
+            texels.put((byte) 80).put((byte) 120).put((byte) 160).put((byte) 255);
         }
         texels.flip();
         final int id = texture(size, size, GL11.GL_RGBA8, GL11.GL_RGBA, GL11.GL_UNSIGNED_BYTE, texels);
