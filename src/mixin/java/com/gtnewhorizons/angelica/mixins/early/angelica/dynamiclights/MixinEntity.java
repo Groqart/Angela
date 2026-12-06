@@ -12,6 +12,7 @@ import com.gtnewhorizons.angelica.compat.battlegear2.Battlegear2Compat;
 import com.gtnewhorizons.angelica.dynamiclights.config.EntityLightConfig;
 import com.gtnewhorizons.angelica.api.BlockLightProvider;
 import baubles.common.lib.PlayerHandler;
+import lain.mods.cos.CosmeticArmorReworked;
 import it.unimi.dsi.fastutil.longs.LongOpenHashSet;
 import net.irisshaders.iris.api.v0.IrisApi;
 import net.irisshaders.iris.api.v0.item.IrisItemLightProvider;
@@ -139,16 +140,7 @@ public abstract class MixinEntity implements IDynamicLightSource {
 
     @Override
     public int angelica$getShaderLuminance() {
-        int luminance = this.angelica$luminance;
-        final Entity self = (Entity) (Object) this;
-        if (IrisApi.getInstance().isShaderPackInUse() && self instanceof EntityPlayer player) {
-            for (ItemStack stack : player.inventory.mainInventory) {
-                if (stack != null) {
-                    luminance = Math.max(luminance, DynamicLights.getLuminanceFromItemStack(stack));
-                }
-            }
-        }
-        return luminance;
+        return this.angelica$luminance;
     }
 
     @Override
@@ -204,16 +196,8 @@ public abstract class MixinEntity implements IDynamicLightSource {
     private static ItemStack angelica$getBrightestPlayerLightStack(EntityPlayer player) {
         ItemStack brightestStack = null;
         int brightestLuminance = 0;
-        for (ItemStack stack : player.inventory.mainInventory) {
-            if (stack != null) {
-                final int luminance = DynamicLights.getLuminanceFromItemStack(stack);
-                if (luminance > brightestLuminance) {
-                    brightestLuminance = luminance;
-                    brightestStack = stack;
-                }
-            }
-        }
-        for (ItemStack stack : player.inventory.armorInventory) {
+        for (int slot = 0; slot < 5; slot++) {
+            final ItemStack stack = player.getEquipmentInSlot(slot);
             if (stack != null) {
                 final int luminance = DynamicLights.getLuminanceFromItemStack(stack);
                 if (luminance > brightestLuminance) {
@@ -240,6 +224,21 @@ public abstract class MixinEntity implements IDynamicLightSource {
             if (baubles != null) {
                 for (int slot = 0; slot < baubles.getSizeInventory(); slot++) {
                     final ItemStack stack = baubles.getStackInSlot(slot);
+                    if (stack != null) {
+                        final int luminance = DynamicLights.getLuminanceFromItemStack(stack);
+                        if (luminance > brightestLuminance) {
+                            brightestLuminance = luminance;
+                            brightestStack = stack;
+                        }
+                    }
+                }
+            }
+        }
+        if (ModStatus.isCosmeticArmorReworkedLoaded) {
+            final var cosmeticArmor = CosmeticArmorReworked.invMan.getCosArmorInventoryClient(player.getUniqueID());
+            if (cosmeticArmor != null) {
+                for (int slot = 0; slot < cosmeticArmor.getSizeInventory(); slot++) {
+                    final ItemStack stack = cosmeticArmor.getStackInSlot(slot);
                     if (stack != null) {
                         final int luminance = DynamicLights.getLuminanceFromItemStack(stack);
                         if (luminance > brightestLuminance) {

@@ -22,8 +22,8 @@ class ShaderLightCollectorTest {
 
         assertEquals(ShaderLightCollector.MAX_LIGHTS, count);
         assertEquals(0.0F, positions[0]);
-        assertEquals(1.5F, positions[3]);
-        assertEquals(15.0F, positions[63]);
+        assertEquals(7.75F, positions[3]);
+        assertEquals(7.75F, positions[63]);
         assertEquals(1.0F, colors[0]);
         assertEquals(1.0F / 15.0F, colors[3]);
     }

@@ -277,7 +277,10 @@ public class DeferredWorldRenderingPipeline implements WorldRenderingPipeline, R
 			Objects.requireNonNull(programs);
 			final int dynamicLightBufferBinding = AngelicaDynamicLightBuffer.findFreeBinding(programs.getPack().getBufferObjects());
 			final boolean hasDeferredLightPass = hasFragmentProgram(programs.getDeferred());
+			final boolean hasCompositeLightPass = hasFragmentProgram(programs.getComposite());
 			final boolean hasCompositeFinal = programs.getCompositeFinal().filter(ProgramSource::isValid).isPresent();
+			final DynamicLightPassSelector.Stage dynamicLightPass = DynamicLightPassSelector.select(
+				hasDeferredLightPass, hasCompositeLightPass, hasCompositeFinal);
 
 			final long _t0 = System.nanoTime();
 			long _tLast = _t0;
@@ -291,16 +294,16 @@ public class DeferredWorldRenderingPipeline implements WorldRenderingPipeline, R
 				submitCompositeTransforms(programs.getPrepare(), TextureStage.PREPARE, programs.getPackDirectives().getTextureMap());
 			final Map<Integer, CompletableFuture<Map<PatchShaderType, String>>> deferredTransformFutures =
 				submitCompositeTransforms(programs.getDeferred(), TextureStage.DEFERRED, programs.getPackDirectives().getTextureMap(),
-					hasDeferredLightPass ? dynamicLightBufferBinding : -1, false);
+				dynamicLightPass == DynamicLightPassSelector.Stage.DEFERRED ? dynamicLightBufferBinding : -1);
 			final Map<Integer, CompletableFuture<Map<PatchShaderType, String>>> compositeTransformFutures =
 				submitCompositeTransforms(programs.getComposite(), TextureStage.COMPOSITE_AND_FINAL, programs.getPackDirectives().getTextureMap(),
-					hasDeferredLightPass ? -1 : dynamicLightBufferBinding, hasCompositeFinal);
+				dynamicLightPass == DynamicLightPassSelector.Stage.COMPOSITE ? dynamicLightBufferBinding : -1);
 
 			final CompletableFuture<Map<PatchShaderType, String>> finalTransformFuture =
 				programs.getCompositeFinal()
 					.filter(ProgramSource::isValid)
 					.map(source -> submitCompositeTransform(source, TextureStage.COMPOSITE_AND_FINAL, programs.getPackDirectives().getTextureMap(),
-						hasDeferredLightPass ? -1 : dynamicLightBufferBinding))
+						dynamicLightPass == DynamicLightPassSelector.Stage.FINAL ? dynamicLightBufferBinding : -1))
 					.orElse(null);
 
 			resolver = new ProgramFallbackResolver(programs);
@@ -2451,7 +2454,7 @@ public class DeferredWorldRenderingPipeline implements WorldRenderingPipeline, R
 
         this.customUniforms.update();
 		if (dynamicLightBuffer != null) {
-			final Vector3d camera = CameraUniforms.getUnshiftedCameraPosition();
+			final Vector3d camera = Camera.INSTANCE.getPos();
 			dynamicLightBuffer.update(camera.x, camera.y, camera.z);
 		}
 
@@ -2711,19 +2714,18 @@ public class DeferredWorldRenderingPipeline implements WorldRenderingPipeline, R
 
 	private static Map<Integer, CompletableFuture<Map<PatchShaderType, String>>> submitCompositeTransforms(ProgramSource[] sources,
 		TextureStage stage, Object2ObjectMap<Tri<String, TextureType, TextureStage>, String> textureMap) {
-		return submitCompositeTransforms(sources, stage, textureMap, -1, true);
+		return submitCompositeTransforms(sources, stage, textureMap, -1);
 	}
 
 	private static Map<Integer, CompletableFuture<Map<PatchShaderType, String>>> submitCompositeTransforms(ProgramSource[] sources,
-		TextureStage stage, Object2ObjectMap<Tri<String, TextureType, TextureStage>, String> textureMap, int dynamicLightBufferBinding,
-		boolean hasCompositeFinal) {
+		TextureStage stage, Object2ObjectMap<Tri<String, TextureType, TextureStage>, String> textureMap, int dynamicLightBufferBinding) {
 		// Count valid sources for initial capacity
 		int count = 0;
 		int lastLightPass = -1;
 		for (ProgramSource source : sources) {
 			if (source != null && source.isValid()) count++;
 		}
-		if (dynamicLightBufferBinding >= 0 && !hasCompositeFinal) {
+		if (dynamicLightBufferBinding >= 0) {
 			for (int i = 0; i < sources.length; i++) {
 				if (sources[i] != null && sources[i].isValid() && sources[i].getFragmentSource().isPresent()) {
 					lastLightPass = i;
@@ -2910,15 +2912,18 @@ public class DeferredWorldRenderingPipeline implements WorldRenderingPipeline, R
 		final Object2ObjectMap<Tri<String, TextureType, TextureStage>, String> tm = programs.getPackDirectives().getTextureMap();
 		final int dynamicLightBufferBinding = AngelicaDynamicLightBuffer.findFreeBinding(programs.getPack().getBufferObjects());
 		final boolean hasDeferredLightPass = hasFragmentProgram(programs.getDeferred());
+		final boolean hasCompositeLightPass = hasFragmentProgram(programs.getComposite());
 		final boolean hasCompositeFinal = programs.getCompositeFinal().filter(ProgramSource::isValid).isPresent();
+		final DynamicLightPassSelector.Stage dynamicLightPass = DynamicLightPassSelector.select(
+			hasDeferredLightPass, hasCompositeLightPass, hasCompositeFinal);
 		submitCompositeTransforms(programs.getPrepare(), TextureStage.PREPARE, tm);
 		submitCompositeTransforms(programs.getDeferred(), TextureStage.DEFERRED, tm,
-			hasDeferredLightPass ? dynamicLightBufferBinding : -1, false);
+			dynamicLightPass == DynamicLightPassSelector.Stage.DEFERRED ? dynamicLightBufferBinding : -1);
 		submitCompositeTransforms(programs.getComposite(), TextureStage.COMPOSITE_AND_FINAL, tm,
-			hasDeferredLightPass ? -1 : dynamicLightBufferBinding, hasCompositeFinal);
+			dynamicLightPass == DynamicLightPassSelector.Stage.COMPOSITE ? dynamicLightBufferBinding : -1);
 		programs.getCompositeFinal().filter(ProgramSource::isValid)
 			.ifPresent(source -> submitCompositeTransform(source, TextureStage.COMPOSITE_AND_FINAL, tm,
-				hasDeferredLightPass ? -1 : dynamicLightBufferBinding));
+				dynamicLightPass == DynamicLightPassSelector.Stage.FINAL ? dynamicLightBufferBinding : -1));
 
 		final ProgramFallbackResolver resolver = new ProgramFallbackResolver(programs);
 		final Map<String, Boolean> mvBuiltinsMemo = new ConcurrentHashMap<>();

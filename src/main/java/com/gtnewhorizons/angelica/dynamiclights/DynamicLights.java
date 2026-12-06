@@ -68,7 +68,7 @@ public class DynamicLights {
 
     public static final boolean configEnabled = AngelicaConfig.enableDynamicLights;
 
-    private static final double MAX_RADIUS = 7.75;
+    static final double MAX_RADIUS = 7.75;
     private static final double MAX_RADIUS_SQUARED = MAX_RADIUS * MAX_RADIUS;
     private final Set<IDynamicLightSource> dynamicLightSources = new ObjectOpenHashSet<>();
     private IDynamicLightSource[] lightSourceArray = new IDynamicLightSource[0];
@@ -808,14 +808,6 @@ public class DynamicLights {
             }
 
             if (living instanceof EntityPlayer player) {
-                if (IrisApi.getInstance().isShaderPackInUse()) {
-                    for (ItemStack stack : player.inventory.mainInventory) {
-                        if (stack != null) {
-                            luminance = Math.max(luminance, getLuminanceFromItemStack(stack));
-                        }
-                    }
-                }
-
                 if (ModStatus.isBattlegearLoaded) {
                     final ItemStack offhand = Battlegear2Compat.getBattlegear2Offhand(player);
                     if (offhand != null) {

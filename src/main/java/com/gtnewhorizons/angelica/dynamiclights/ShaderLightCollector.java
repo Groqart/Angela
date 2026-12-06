@@ -75,7 +75,7 @@ final class ShaderLightCollector {
             positions[offset] = (float) (source.x - cameraX);
             positions[offset + 1] = (float) (source.y - cameraY);
             positions[offset + 2] = (float) (source.z - cameraZ);
-            positions[offset + 3] = Math.min(15.0F, luminance * 1.5F);
+            positions[offset + 3] = (float) DynamicLights.MAX_RADIUS;
 
             if (maxColor > 0) {
                 colors[offset] = red / (float) maxColor;

@@ -127,14 +127,19 @@ class ShaderTransformerTest {
         assertTrue(compact.contains("angelica_LightStep<=4"), fsh);
         assertTrue(compact.contains("angelica_SceneDepth+0.0015<angelica_RayDepth"), fsh);
         assertTrue(compact.contains("1.0+0.15*angelica_Distance*angelica_Distance"), fsh);
-        assertTrue(compact.contains("max(dot(angelica_Normal,normalize(angelica_ToLight)),0.15)"), fsh);
-        assertFalse(compact.contains("min(angelica_LightSum*0.35"), fsh);
+        assertTrue(compact.contains("max(dot(angelica_Normal,normalize(angelica_ToLight)),0.0)"), fsh);
+        assertTrue(compact.contains("mat3(iris_ModelViewMatrix)*angelica_PositionRadius.xyz"), fsh);
+        assertFalse(compact.contains("iris_ModelViewMatrix*vec4(angelica_PositionRadius.xyz"), fsh);
+        assertTrue(compact.contains("iris_ProjectionMatrix*vec4(angelica_RayPosition,1.0)"), fsh);
+        assertFalse(compact.contains("iris_ModelViewMatrixInverse*vec4(angelica_ViewPosition.xyz,0.0)"), fsh);
+        assertTrue(compact.contains("angelica_LightContribution=min(angelica_LightSum*0.25,vec3(0.25))"), fsh);
+        assertTrue(compact.contains("angelica_LightContribution*angelica_LightHeadroom"), fsh);
 
         final Map<PatchShaderType, String> deferred = TransformPatcher.patchComposite(
             PASSTHROUGH_VERTEX, null, null, null, fragment, TextureStage.DEFERRED, null, 7);
         final String deferredFsh = deferred.get(PatchShaderType.FRAGMENT);
         assertTrue(deferredFsh.contains("AngelicaDynamicLightBuffer"), deferredFsh);
-        assertTrue(deferredFsh.replaceAll("\\s+", "").contains("iris_FragData0.rgb+=angelica_LightSum"), deferredFsh);
+        assertTrue(deferredFsh.replaceAll("\\s+", "").contains("iris_FragData0.rgb+=angelica_LightContribution*angelica_LightHeadroom"), deferredFsh);
 
         final String ordinaryComposite = composite(fragment).get(PatchShaderType.FRAGMENT);
         assertEquals(330, versionOf(ordinaryComposite));
