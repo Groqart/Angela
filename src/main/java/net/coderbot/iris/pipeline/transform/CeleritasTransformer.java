@@ -25,6 +25,7 @@ class CeleritasTransformer {
     }
 
     public static void transformVertex(Transformer transformer, Parameters parameters) {
+        DynamicLightVertexShader.inject(transformer);
         transformer.injectVariable("uniform vec3 u_RegionOffset;");
         transformer.injectVariable("vec4 iris_LightTexCoord;");
         transformer.injectFunction("vec4 iris_ftransform() { return gl_ModelViewProjectionMatrix * _celeritas_getVertexPosition(); }");
@@ -35,7 +36,8 @@ class CeleritasTransformer {
             "void _celeritas_init() { " +
             "_vert_init(); " +
             "_vert_color = _vert_color * iris_ColorModulator; " +
-            "iris_LightTexCoord = vec4(vec2(_vert_tex_light_coord), 0.0, 1.0); }");
+            "iris_LightTexCoord = vec4(vec2(_vert_tex_light_coord), 0.0, 1.0); " +
+            "angelica_applyDynamicLightmap(iris_LightTexCoord, _celeritas_getVertexPosition().xyz); }");
         transformer.prependMain("_celeritas_init();");
         transformShared(transformer, parameters);
 

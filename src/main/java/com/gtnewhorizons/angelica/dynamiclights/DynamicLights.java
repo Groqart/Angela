@@ -1,7 +1,5 @@
 package com.gtnewhorizons.angelica.dynamiclights;
 
-import baubles.common.lib.PlayerHandler;
-import lain.mods.cos.CosmeticArmorReworked;
 import com.gtnewhorizon.gtnhlib.blockpos.BlockPos;
 import com.gtnewhorizon.gtnhlib.blockpos.IBlockPos;
 import com.gtnewhorizon.gtnhlib.util.CoordinatePacker;
@@ -820,29 +818,10 @@ public class DynamicLights {
                     }
                 }
 
-                if (ModStatus.isBaublesLoaded){
-                    final var playerBaubles = PlayerHandler.getPlayerBaubles(player);
-                    if (playerBaubles != null){
-                        for (int i = 0; i < playerBaubles.getSizeInventory(); i++){
-                            final var stack = playerBaubles.getStackInSlot(i);
-                            if (stack != null){
-                                luminance = Math.max(luminance, getLuminanceFromItemStack(stack));
-                            }
-                        }
-                    }
-                }
-
-                if (ModStatus.isCosmeticArmorReworkedLoaded) {
-                    final var cosArmor = CosmeticArmorReworked.invMan.getCosArmorInventoryClient(player.getUniqueID());
-                    if (cosArmor != null) {
-                        for (int i = 0; i < cosArmor.getSizeInventory(); i++) {
-                            final var stack = cosArmor.getStackInSlot(i);
-                            if (stack != null) {
-                                luminance = Math.max(luminance, getLuminanceFromItemStack(stack));
-                            }
-                        }
-                    }
-                }
+                final int[] equipmentLuminance = {luminance};
+                DynamicLightEquipment.forEachItem(player, stack ->
+                    equipmentLuminance[0] = Math.max(equipmentLuminance[0], getLuminanceFromItemStack(stack)));
+                luminance = equipmentLuminance[0];
             }
 
             return luminance;

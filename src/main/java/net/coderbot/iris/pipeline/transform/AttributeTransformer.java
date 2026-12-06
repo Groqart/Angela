@@ -114,6 +114,16 @@ class AttributeTransformer {
 			transformer.rename("gl_MultiTexCoord0", "iris_MultiTexCoord0");
 			transformer.rename("gl_MultiTexCoord1", "iris_MultiTexCoord1");
 
+			if (parameters.inputs.lightmap && !lineVertex) {
+				DynamicLightVertexShader.inject(transformer);
+				if (!transformer.hasVariable("gbufferModelViewInverse")) {
+					transformer.injectVariable("uniform mat4 gbufferModelViewInverse;");
+				}
+				if (!instancedVertex) {
+					transformer.prependMain("angelica_applyDynamicLightmap(iris_MultiTexCoord1, (gbufferModelViewInverse * (iris_ModelViewMatrix * iris_Vertex)).xyz);");
+				}
+			}
+
 			if (instancedVertex) {
 				foldConstantAttribute(transformer, "mc_Entity", "-1.0", "vec2(-1.0, -1.0)", "vec3(-1.0, -1.0, 0.0)", "vec4(-1.0, -1.0, 0.0, 1.0)");
 
@@ -138,6 +148,9 @@ class AttributeTransformer {
 					if (cubeVertex) {
 						appendCubeTexCoords(transformer, init);
 					}
+				}
+				if (parameters.inputs.lightmap && !lineVertex) {
+					init.append(" angelica_applyDynamicLightmap(iris_MultiTexCoord1, (gbufferModelViewInverse * (iris_ModelViewMatrix * iris_Vertex)).xyz);");
 				}
 				init.append(" }");
 				transformer.prependMain(init.toString());

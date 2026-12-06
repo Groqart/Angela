@@ -301,6 +301,16 @@ class AttributeTransformerInstancedTest {
     }
 
     @Test
+    void dynamicLightsRaiseTheVertexLightmap() {
+        final String v = instancedVertex(VERTEX);
+        assertHas(v, "uniform vec4 angelica_DynLightPos[16]");
+        assertHas(v, "uniform vec4 angelica_DynLightColor[16]");
+        assertHas(v, "uniform int angelica_DynLightCount");
+        assertHas(v, "uniform mat4 gbufferModelViewInverse");
+        assertHas(v, "angelica_applyDynamicLightmap(iris_MultiTexCoord1, (gbufferModelViewInverse * (iris_ModelViewMatrix * iris_Vertex)).xyz)");
+    }
+
+    @Test
     void colorComposesInstanceColor() {
         assertHas(instancedVertex(VERTEX), "iris_Color * iris_ColorModulator * iris_InstColor");
     }

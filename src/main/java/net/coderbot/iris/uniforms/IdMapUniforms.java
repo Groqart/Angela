@@ -1,9 +1,8 @@
 package net.coderbot.iris.uniforms;
 
 import it.unimi.dsi.fastutil.objects.Object2IntFunction;
-import baubles.common.lib.PlayerHandler;
 import com.gtnewhorizons.angelica.compat.mojang.InteractionHand;
-import com.gtnewhorizons.angelica.compat.ModStatus;
+import com.gtnewhorizons.angelica.dynamiclights.DynamicLightEquipment;
 import net.coderbot.iris.gl.uniform.DynamicUniformHolder;
 import net.coderbot.iris.gl.uniform.UniformHolder;
 import net.coderbot.iris.gl.uniform.UniformUpdateFrequency;
@@ -15,6 +14,8 @@ import net.minecraft.entity.player.EntityPlayer;
 import net.minecraft.item.Item;
 import net.minecraft.item.ItemStack;
 import net.minecraft.util.ResourceLocation;
+import org.joml.Vector3f;
+import org.joml.Vector3fc;
 
 import static net.coderbot.iris.gl.uniform.UniformUpdateFrequency.PER_FRAME;
 import static org.joml.Math.clamp;
@@ -34,10 +35,9 @@ public final class IdMapUniforms {
 			.uniform1i(UniformUpdateFrequency.PER_FRAME, "heldItemId", mainHandSupplier::getIntID)
 			.uniform1i(UniformUpdateFrequency.PER_FRAME, "heldItemId2", offHandSupplier::getIntID)
 			.uniform1i(PER_FRAME, "heldBlockLightValue", mainHandSupplier::getLightValue)
-			.uniform1i(PER_FRAME, "heldBlockLightValue2", offHandSupplier::getLightValue);
-		// TODO: Figure out API.
-			//.uniformVanilla3f(PER_FRAME, "heldBlockLightColor", mainHandSupplier::getLightColor)
-			//.uniformVanilla3f(PER_FRAME, "heldBlockLightColor2", offHandSupplier::getLightColor);
+			.uniform1i(PER_FRAME, "heldBlockLightValue2", offHandSupplier::getLightValue)
+			.uniform3f(PER_FRAME, "heldBlockLightColor", mainHandSupplier::getLightColor)
+			.uniform3f(PER_FRAME, "heldBlockLightColor2", offHandSupplier::getLightColor);
 	}
 
     public static void addEntityIdMapUniforms(DynamicUniformHolder uniforms) {
@@ -59,6 +59,7 @@ public final class IdMapUniforms {
 		private final InteractionHand hand;
 		private final Object2IntFunction<NamespacedId> itemIdMap;
 		private final boolean applyOldHandLight;
+		private final Vector3f lightColor = new Vector3f(IrisItemLightProvider.DEFAULT_LIGHT_COLOR);
 		private int intID;
 		private int lightValue;
 
@@ -71,6 +72,7 @@ public final class IdMapUniforms {
 		private void invalidate() {
 			intID = -1;
 			lightValue = 0;
+			lightColor.set(IrisItemLightProvider.DEFAULT_LIGHT_COLOR);
 		}
 
 		/**
@@ -109,9 +111,25 @@ public final class IdMapUniforms {
 			ResourceLocation heldItemId = new ResourceLocation(Item.itemRegistry.getNameForObject(heldItem));
 			intID = itemIdMap.applyAsInt(new NamespacedId(heldItemId.getResourceDomain(), heldItemId.getResourcePath()));
 			lightValue = getEmission(player, heldStack);
+			setLightColor(player, heldStack);
 
 			if (applyOldHandLight) {
-				lightValue = Math.max(lightValue, getEmission(player, InteractionHand.OFF_HAND.getItemInHand(player)));
+				ItemStack offHandStack = InteractionHand.OFF_HAND.getItemInHand(player);
+				int offHandEmission = getEmission(player, offHandStack);
+				if (offHandEmission > lightValue) {
+					lightValue = offHandEmission;
+					setLightColor(player, offHandStack);
+				}
+			}
+		}
+
+		private void setLightColor(EntityPlayer player, ItemStack stack) {
+			lightColor.set(IrisItemLightProvider.DEFAULT_LIGHT_COLOR);
+			if (stack != null && stack.getItem() != null) {
+				Vector3f itemColor = ((IrisItemLightProvider) stack.getItem()).getLightColor(player, stack);
+				if (itemColor != null) {
+					lightColor.set(itemColor);
+				}
 			}
 		}
 
@@ -124,41 +142,26 @@ public final class IdMapUniforms {
 		}
 
 		private static ItemStack findInventoryLight(EntityPlayer player) {
-			ItemStack brightestStack = null;
-			int brightestEmission = 0;
+			final ItemStack[] brightestStack = {null};
+			final int[] brightestEmission = {0};
 
 			for (ItemStack stack : player.inventory.armorInventory) {
 				int emission = getEmission(player, stack);
-				if (emission > brightestEmission) {
-					brightestEmission = emission;
-					brightestStack = stack;
+				if (emission > brightestEmission[0]) {
+					brightestEmission[0] = emission;
+					brightestStack[0] = stack;
 				}
 			}
 
-			for (int slot = 0; slot < 9; slot++) {
-				ItemStack stack = player.inventory.getStackInSlot(slot);
+			DynamicLightEquipment.forEachItem(player, stack -> {
 				int emission = getEmission(player, stack);
-				if (emission > brightestEmission) {
-					brightestEmission = emission;
-					brightestStack = stack;
+				if (emission > brightestEmission[0]) {
+					brightestEmission[0] = emission;
+					brightestStack[0] = stack;
 				}
-			}
+			});
 
-			if (ModStatus.isBaublesLoaded) {
-				final var baubles = PlayerHandler.getPlayerBaubles(player);
-				if (baubles != null) {
-					for (int slot = 0; slot < baubles.getSizeInventory(); slot++) {
-						ItemStack stack = baubles.getStackInSlot(slot);
-						int emission = getEmission(player, stack);
-						if (emission > brightestEmission) {
-							brightestEmission = emission;
-							brightestStack = stack;
-						}
-					}
-				}
-			}
-
-			return brightestStack;
+			return brightestStack[0];
 		}
 
 		public int getIntID() {
@@ -167,6 +170,10 @@ public final class IdMapUniforms {
 
 		public int getLightValue() {
 			return lightValue;
+		}
+
+		public Vector3fc getLightColor() {
+			return lightColor;
 		}
 	}
 }

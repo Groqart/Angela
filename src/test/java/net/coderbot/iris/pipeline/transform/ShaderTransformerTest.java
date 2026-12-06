@@ -135,6 +135,19 @@ class ShaderTransformerTest {
     }
 
     @Test
+    void celeritasTerrainRaisesTheVertexLightmapForDynamicLights() {
+        final Map<PatchShaderType, String> transformed = TransformPatcher.patchCeleritasTerrain(
+            TransformTestSupport.terrainVertex("vec4"), null, TransformTestSupport.TERRAIN_FRAGMENT,
+            new IrisQuadRelativeChunkVertexType(), VertexFetchMode.PULLED);
+        final String vsh = transformed.get(PatchShaderType.VERTEX);
+
+        final String compactVsh = TransformTestSupport.squash(vsh);
+        assertTrue(compactVsh.contains(TransformTestSupport.squash("uniform vec4 angelica_DynLightPos[16];")), vsh);
+        assertTrue(compactVsh.contains(TransformTestSupport.squash(
+            "angelica_applyDynamicLightmap(iris_LightTexCoord, _celeritas_getVertexPosition().xyz)")), vsh);
+    }
+
+    @Test
     void filteredRead_doesNotHoistVersion() {
         SamplerToStorageImageRewriter.setActiveCandidates(Set.of(new SamplerToStorageImageRewriter.Candidate("voxel_sampler", "voxel_img", "r16ui", 3, false)));
         final String fragment = String.join("\n",
