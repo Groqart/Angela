@@ -123,6 +123,9 @@ class ShaderTransformerTest {
         assertTrue(fsh.contains("angelica_LightData"), fsh);
         assertTrue(fsh.contains("depthtex0"), fsh);
         assertTrue(fsh.replaceAll("\\s+", "").contains("iris_FragData0.rgb"), fsh);
+        final String compact = fsh.replaceAll("\\s+", "");
+        assertTrue(compact.contains("angelica_LightStep<=4"), fsh);
+        assertTrue(compact.contains("angelica_SceneDepth+0.0015<angelica_RayDepth"), fsh);
 
         final String ordinaryComposite = composite(fragment).get(PatchShaderType.FRAGMENT);
         assertEquals(330, versionOf(ordinaryComposite));

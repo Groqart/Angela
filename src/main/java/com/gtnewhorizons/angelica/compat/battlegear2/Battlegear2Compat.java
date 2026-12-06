@@ -1,6 +1,7 @@
 package com.gtnewhorizons.angelica.compat.battlegear2;
 
 import mods.battlegear2.api.core.IInventoryPlayerBattle;
+import mods.battlegear2.api.core.IBattlePlayer;
 import net.minecraft.entity.player.EntityPlayer;
 import net.minecraft.item.ItemStack;
 
@@ -10,6 +11,9 @@ import net.minecraft.item.ItemStack;
  */
 public class Battlegear2Compat {
     public static ItemStack getBattlegear2Offhand(EntityPlayer player) {
+        if (!(player instanceof IBattlePlayer battlePlayer) || !battlePlayer.battlegear2$isBattlemode()) {
+            return null;
+        }
         return ((IInventoryPlayerBattle) player.inventory).battlegear2$getCurrentOffhandWeapon();
     }
 }

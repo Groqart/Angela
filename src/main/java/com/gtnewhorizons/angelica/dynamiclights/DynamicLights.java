@@ -16,7 +16,6 @@ import com.gtnewhorizons.angelica.helpers.ItemBlockLight;
 import com.gtnewhorizons.angelica.mixins.interfaces.PrimedEntityAccessor;
 import it.unimi.dsi.fastutil.longs.LongOpenHashSet;
 import it.unimi.dsi.fastutil.objects.ObjectOpenHashSet;
-import mods.battlegear2.api.core.IBattlePlayer;
 import net.irisshaders.iris.api.v0.IrisApi;
 import net.minecraft.block.material.Material;
 import net.minecraft.entity.Entity;
@@ -662,10 +661,7 @@ public class DynamicLights {
                     }
                 }
 
-                if (ModStatus.isBattlegearLoaded &&
-                    player instanceof IBattlePlayer battlePlayer &&
-                    battlePlayer.battlegear2$isBattlemode()
-                ) {
+                if (ModStatus.isBattlegearLoaded) {
                     final ItemStack offhand = Battlegear2Compat.getBattlegear2Offhand(player);
                     if (offhand != null) {
                         luminance = Math.max(luminance, getLuminanceFromItemStack(offhand));

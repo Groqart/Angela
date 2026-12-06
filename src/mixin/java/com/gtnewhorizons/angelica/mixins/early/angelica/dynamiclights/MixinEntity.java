@@ -6,6 +6,8 @@ import com.gtnewhorizons.angelica.dynamiclights.DynamicLights;
 import com.gtnewhorizons.angelica.dynamiclights.IDynamicLightSource;
 import com.gtnewhorizons.angelica.dynamiclights.IDynamicLightWorldRenderer;
 import com.gtnewhorizons.angelica.compat.ModStatus;
+import com.gtnewhorizons.angelica.compat.backhand.BackhandReflectionCompat;
+import com.gtnewhorizons.angelica.compat.battlegear2.Battlegear2Compat;
 import com.gtnewhorizons.angelica.dynamiclights.config.EntityLightConfig;
 import com.gtnewhorizons.angelica.api.BlockLightProvider;
 import baubles.common.lib.PlayerHandler;
@@ -207,6 +209,19 @@ public abstract class MixinEntity implements IDynamicLightSource {
                     brightestLuminance = luminance;
                     brightestStack = stack;
                 }
+            }
+        }
+        ItemStack offhand = null;
+        if (ModStatus.isBattlegearLoaded) {
+            offhand = Battlegear2Compat.getBattlegear2Offhand(player);
+        } else if (ModStatus.isBackhandLoaded) {
+            offhand = BackhandReflectionCompat.getOffhandItem(player);
+        }
+        if (offhand != null) {
+            final int luminance = DynamicLights.getLuminanceFromItemStack(offhand);
+            if (luminance > brightestLuminance) {
+                brightestLuminance = luminance;
+                brightestStack = offhand;
             }
         }
         if (ModStatus.isBaublesLoaded) {
