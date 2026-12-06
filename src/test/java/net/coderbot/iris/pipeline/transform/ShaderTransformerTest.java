@@ -112,34 +112,22 @@ class ShaderTransformerTest {
     }
 
     @Test
-    void dynamicLightFinalPassInjectsSsboAndHoistsGlslVersion() {
+    void dynamicLightBufferDoesNotInjectScreenSpaceLighting() {
         final String fragment = "#version 330 core\nvoid main() { gl_FragColor = vec4(0.1); }";
         final Map<PatchShaderType, String> transformed = TransformPatcher.patchComposite(
             PASSTHROUGH_VERTEX, null, null, null, fragment, TextureStage.COMPOSITE_AND_FINAL, null, 7);
         final String fsh = transformed.get(PatchShaderType.FRAGMENT);
 
-        assertEquals(430, versionOf(fsh));
-        assertTrue(fsh.contains("std430") && fsh.contains("binding = 7"), fsh);
-        assertTrue(fsh.contains("angelica_LightData"), fsh);
-        assertTrue(fsh.contains("depthtex0"), fsh);
-        assertTrue(fsh.replaceAll("\\s+", "").contains("iris_FragData0.rgb"), fsh);
-        final String compact = fsh.replaceAll("\\s+", "");
-        assertTrue(compact.contains("angelica_LightStep<=4"), fsh);
-        assertTrue(compact.contains("angelica_SceneDepth+0.0015<angelica_RayDepth"), fsh);
-        assertTrue(compact.contains("1.0+0.15*angelica_Distance*angelica_Distance"), fsh);
-        assertTrue(compact.contains("max(dot(angelica_Normal,normalize(angelica_ToLight)),0.0)"), fsh);
-        assertTrue(compact.contains("mat3(iris_ModelViewMatrix)*angelica_PositionRadius.xyz"), fsh);
-        assertFalse(compact.contains("iris_ModelViewMatrix*vec4(angelica_PositionRadius.xyz"), fsh);
-        assertTrue(compact.contains("iris_ProjectionMatrix*vec4(angelica_RayPosition,1.0)"), fsh);
-        assertFalse(compact.contains("iris_ModelViewMatrixInverse*vec4(angelica_ViewPosition.xyz,0.0)"), fsh);
-        assertTrue(compact.contains("angelica_LightContribution=min(angelica_LightSum*0.25,vec3(0.25))"), fsh);
-        assertTrue(compact.contains("angelica_LightContribution*angelica_LightHeadroom"), fsh);
+        assertEquals(330, versionOf(fsh));
+        assertFalse(fsh.contains("AngelicaDynamicLightBuffer"), fsh);
+        assertFalse(fsh.contains("angelica_LightSum"), fsh);
 
         final Map<PatchShaderType, String> deferred = TransformPatcher.patchComposite(
             PASSTHROUGH_VERTEX, null, null, null, fragment, TextureStage.DEFERRED, null, 7);
         final String deferredFsh = deferred.get(PatchShaderType.FRAGMENT);
-        assertTrue(deferredFsh.contains("AngelicaDynamicLightBuffer"), deferredFsh);
-        assertTrue(deferredFsh.replaceAll("\\s+", "").contains("iris_FragData0.rgb+=angelica_LightContribution*angelica_LightHeadroom"), deferredFsh);
+        assertEquals(330, versionOf(deferredFsh));
+        assertFalse(deferredFsh.contains("AngelicaDynamicLightBuffer"), deferredFsh);
+        assertFalse(deferredFsh.contains("angelica_LightSum"), deferredFsh);
 
         final String ordinaryComposite = composite(fragment).get(PatchShaderType.FRAGMENT);
         assertEquals(330, versionOf(ordinaryComposite));

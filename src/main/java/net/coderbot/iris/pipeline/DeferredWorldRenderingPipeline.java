@@ -275,7 +275,8 @@ public class DeferredWorldRenderingPipeline implements WorldRenderingPipeline, R
 	public DeferredWorldRenderingPipeline(ProgramSet programs) {
 		try {
 			Objects.requireNonNull(programs);
-			final int dynamicLightBufferBinding = AngelicaDynamicLightBuffer.findFreeBinding(programs.getPack().getBufferObjects());
+			// Disable screen-space dynamic lighting until it can be applied safely to shader-pack output.
+			final int dynamicLightBufferBinding = -1;
 			final boolean hasDeferredLightPass = hasFragmentProgram(programs.getDeferred());
 			final boolean hasCompositeLightPass = hasFragmentProgram(programs.getComposite());
 			final boolean hasCompositeFinal = programs.getCompositeFinal().filter(ProgramSource::isValid).isPresent();
@@ -2910,7 +2911,7 @@ public class DeferredWorldRenderingPipeline implements WorldRenderingPipeline, R
 
 	public static void warmupTransforms(ProgramSet programs, ChunkVertexType terrainVertexType) {
 		final Object2ObjectMap<Tri<String, TextureType, TextureStage>, String> tm = programs.getPackDirectives().getTextureMap();
-		final int dynamicLightBufferBinding = AngelicaDynamicLightBuffer.findFreeBinding(programs.getPack().getBufferObjects());
+		final int dynamicLightBufferBinding = -1;
 		final boolean hasDeferredLightPass = hasFragmentProgram(programs.getDeferred());
 		final boolean hasCompositeLightPass = hasFragmentProgram(programs.getComposite());
 		final boolean hasCompositeFinal = programs.getCompositeFinal().filter(ProgramSource::isValid).isPresent();

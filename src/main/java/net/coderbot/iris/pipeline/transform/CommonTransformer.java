@@ -6,7 +6,6 @@ import com.gtnewhorizons.angelica.glsm.ffp.ClipDistanceGlsl;
 import com.gtnewhorizons.angelica.glsm.shader.ShaderType;
 import net.coderbot.iris.pipeline.transform.parameter.AttributeParameters;
 import net.coderbot.iris.pipeline.transform.parameter.Parameters;
-import net.coderbot.iris.pipeline.transform.parameter.TextureStageParameters;
 import org.taumc.glsl.Transformer;
 import org.taumc.glsl.grammar.GLSLParser;
 
@@ -80,11 +79,7 @@ public class CommonTransformer {
                        root.appendMain("if (!iris_alphaTestPass(iris_FragData0.a)) discard;");
                    }
 
-                   if (found.contains(0) && parameters.patch == Patch.COMPOSITE && parameters instanceof TextureStageParameters stageParameters
-                       && stageParameters.getDynamicLightBufferBinding() >= 0) {
-                       DynamicLightShaderPatcher.inject(root, stageParameters.getDynamicLightBufferBinding());
-                   }
-               }
+			}
 		}
 
 		if (root.containsCall("texture") && root.hasVariable("texture")) {
