@@ -1,6 +1,7 @@
 package net.coderbot.iris.uniforms;
 
 import com.gtnewhorizons.angelica.dynamiclights.DynamicLights;
+import net.coderbot.iris.gl.state.ValueUpdateNotifier;
 import net.coderbot.iris.gl.uniform.DynamicUniformHolder;
 import org.joml.Vector3d;
 
@@ -12,9 +13,9 @@ final class DynamicLightUniforms {
 
     static void addUniforms(DynamicUniformHolder uniforms) {
         final DynamicLightUniforms data = new DynamicLightUniforms();
-        uniforms.uniform4fArray("angelica_DynLightPos[0]", data::getPositions, null)
-            .uniform4fArray("angelica_DynLightColor[0]", data::getColors, null)
-            .uniform1i("angelica_DynLightCount", data::getCount, null);
+        uniforms.uniform4fArray("angelica_DynLightPos[0]", data::getPositions, ValueUpdateNotifier.NONE)
+            .uniform4fArray("angelica_DynLightColor[0]", data::getColors, ValueUpdateNotifier.NONE)
+            .uniform1i("angelica_DynLightCount", data::getCount, ValueUpdateNotifier.NONE);
     }
 
     private float[] getPositions() {

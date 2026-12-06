@@ -145,6 +145,18 @@ class ShaderTransformerTest {
         assertTrue(compactVsh.contains(TransformTestSupport.squash("uniform vec4 angelica_DynLightPos[16];")), vsh);
         assertTrue(compactVsh.contains(TransformTestSupport.squash(
             "iris_LightTexCoord = angelica_applyDynamicLightmap(iris_LightTexCoord, _celeritas_getVertexPosition().xyz)")), vsh);
+
+        final int dynamicLightmap = compactVsh.indexOf("vec4angelica_applyDynamicLightmap(");
+        final int vertexPosition = compactVsh.indexOf("vec4_celeritas_getVertexPosition(");
+        final int ftransform = compactVsh.indexOf("vec4iris_ftransform(");
+        final int init = compactVsh.indexOf("void_celeritas_init(");
+        assertTrue(dynamicLightmap >= 0, vsh);
+        assertTrue(vertexPosition >= 0, vsh);
+        assertTrue(ftransform >= 0, vsh);
+        assertTrue(init >= 0, vsh);
+        assertTrue(dynamicLightmap < init, vsh);
+        assertTrue(vertexPosition < init, vsh);
+        assertTrue(vertexPosition < ftransform, vsh);
     }
 
     @Test
